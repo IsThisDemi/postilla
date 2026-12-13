@@ -7,6 +7,12 @@ import SwiftUI
 @MainActor
 final class PDFController: ObservableObject {
     @Published private(set) var selection: PDFSelection?
+    /// Annotation whose quick menu is showing, and where (in the PDF view's coordinates).
+    @Published var menu: AnnotationMenuAnchor? {
+        didSet { menuScrollOffset = view.flatMap(PDFStudyView.Coordinator.scrollOffset(of:)) }
+    }
+    /// Scroll position when the menu appeared: scrolling away from it hides the menu.
+    fileprivate var menuScrollOffset: CGPoint?
     fileprivate weak var view: PDFView?
 
     var hasSelection: Bool {
@@ -26,6 +32,28 @@ final class PDFController: ObservableObject {
 
     var document: PDFDocument? { view?.document }
 
+    /// Small layout adjustments move the scroll position a little: only a real
+    /// scroll or zoom hides the menu.
+    fileprivate func hideMenuIfScrolled(to offset: CGPoint) {
+        guard let start = menuScrollOffset else { return }
+        if abs(offset.x - start.x) > 6 || abs(offset.y - start.y) > 6 { menu = nil }
+    }
+
+    /// Shows the quick menu above annotation `id` on `page`.
+    func showMenu(for id: String, on page: PDFPage) {
+        guard let view else { return }
+        let parts = page.annotations.filter { $0.userName == overlayPrefix + id }
+        let marks = parts.filter { $0.type == "Highlight" }
+        let bounds = (marks.isEmpty ? parts : marks).reduce(CGRect.null) { $0.union($1.bounds) }
+        guard !bounds.isNull else { menu = nil; return }
+        var rect = view.convert(bounds, from: page)
+        #if os(macOS)
+        // SwiftUI measures from the top; AppKit views usually from the bottom.
+        if !view.isFlipped { rect.origin.y = view.bounds.height - rect.maxY }
+        #endif
+        menu = AnnotationMenuAnchor(id: id, rect: rect)
+    }
+
     func clearSelection() {
         view?.clearSelection()
         selection = nil
@@ -39,6 +67,11 @@ final class PDFController: ObservableObject {
             view.go(to: page)
         }
     }
+}
+
+struct AnnotationMenuAnchor: Equatable {
+    let id: String
+    let rect: CGRect
 }
 
 private let overlayPrefix = "postilla:"
@@ -61,6 +94,8 @@ struct PDFStudyView: PlatformViewRepresentable {
     let controller: PDFController
     let onTapAnnotation: (String?) -> Void
     let onInkChanged: (Int, PKDrawing) -> Void
+    /// The Apple Pencil eraser touched an annotation.
+    var onErase: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -107,13 +142,21 @@ struct PDFStudyView: PlatformViewRepresentable {
             coordinator.replaceDocument(in: view, with: document)
         }
         coordinator.drawOverlays(in: view)
+        #if os(macOS)
+        coordinator.observeScrolling(in: view)
+        #endif
         #if os(iOS)
         coordinator.inkOverlay.onChange = onInkChanged
+        coordinator.inkOverlay.onErase = { [weak coordinator] page, point in
+            coordinator?.erase(onPage: page, at: point)
+        }
+        coordinator.observeScrolling(in: view)
         coordinator.inkOverlay.update(view: view, ink: ink, placements: inkPlacements)
         coordinator.inkOverlay.setDrawing(drawingEnabled, in: view)
         #endif
     }
 
+    @MainActor
     final class Coordinator: NSObject {
         var parent: PDFStudyView
         weak var view: PDFView?
@@ -131,6 +174,7 @@ struct PDFStudyView: PlatformViewRepresentable {
             let offset = Self.scrollOffset(of: view)
             view.document = document
             drawnSignature = nil
+            parent.controller.menu = nil
             guard hadDocument, document != nil, let offset else { return }
             // The pages have the same size: restoring scale and scroll
             // position leaves the reader exactly where they were.
@@ -271,14 +315,69 @@ struct PDFStudyView: PlatformViewRepresentable {
         #endif
 
         private func hit(at point: CGPoint) {
-            guard let view, let page = view.page(for: point, nearest: false) else { return }
-            let pagePoint = view.convert(point, to: page)
-            let id = page.annotations
-                .filter { $0.userName?.hasPrefix(overlayPrefix) == true && $0.userName != overlayPrefix + "ink"
-                    && $0.bounds.insetBy(dx: -3, dy: -3).contains(pagePoint) }
-                .first?.userName?.dropFirst(overlayPrefix.count)
-            parent.onTapAnnotation(id.map(String.init))
+            guard let view, let page = view.page(for: point, nearest: false) else {
+                parent.controller.menu = nil
+                return
+            }
+            let id = annotationID(on: page, at: view.convert(point, to: page))
+            if let id {
+                parent.controller.showMenu(for: id, on: page)
+            } else {
+                parent.controller.menu = nil
+            }
+            parent.onTapAnnotation(id)
         }
+
+        /// Annotation drawn at `point` (page coordinates), if any.
+        private func annotationID(on page: PDFPage, at point: CGPoint, tolerance: CGFloat = 3) -> String? {
+            page.annotations
+                .first { $0.userName?.hasPrefix(overlayPrefix) == true && $0.userName != overlayPrefix + "ink"
+                    && $0.bounds.insetBy(dx: -tolerance, dy: -tolerance).contains(point) }
+                .flatMap { $0.userName.map { String($0.dropFirst(overlayPrefix.count)) } }
+        }
+
+        /// The eraser touched `point` (top-down page coordinates) on page `index`.
+        func erase(onPage index: Int, at point: CGPoint) {
+            guard let page = view?.document?.page(at: index) else { return }
+            let box = page.bounds(for: .mediaBox)
+            let pdfPoint = CGPoint(x: point.x + box.minX, y: box.maxY - point.y)
+            guard let id = annotationID(on: page, at: pdfPoint, tolerance: 4) else { return }
+            if parent.controller.menu?.id == id { parent.controller.menu = nil }
+            parent.onErase(id)
+        }
+
+        // MARK: Scrolling hides the quick menu
+
+        #if os(iOS)
+        private var scrollObservation: NSKeyValueObservation?
+
+        func observeScrolling(in view: PDFView) {
+            guard scrollObservation == nil, let scroll = Self.scrollView(in: view) else { return }
+            scrollObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, change in
+                Task { @MainActor in
+                    guard let controller = self?.parent.controller, controller.menu != nil,
+                          let offset = change.newValue else { return }
+                    controller.hideMenuIfScrolled(to: offset)
+                }
+            }
+        }
+        #else
+        private var scrollObserver: NSObjectProtocol?
+
+        func observeScrolling(in view: PDFView) {
+            guard scrollObserver == nil, let clip = view.documentView?.enclosingScrollView?.contentView else { return }
+            clip.postsBoundsChangedNotifications = true
+            scrollObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
+            ) { [weak self, weak clip] _ in
+                MainActor.assumeIsolated {
+                    guard let controller = self?.parent.controller, controller.menu != nil,
+                          let offset = clip?.bounds.origin else { return }
+                    controller.hideMenuIfScrolled(to: offset)
+                }
+            }
+        }
+        #endif
     }
 }
 

@@ -42,6 +42,7 @@ struct DocumentView: View {
     @State private var tappedInPDF = false
     /// Handwriting with Apple Pencil (iPad only).
     @State private var drawing = false
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         VStack(spacing: 0) {
@@ -69,11 +70,16 @@ struct DocumentView: View {
         #if DEBUG
         .task(id: session.pdf == nil) { await runDemoHooks() }
         #endif
+        .onAppear { session.undoManager = undoManager }
+        .onChange(of: undoManager) { _, manager in session.undoManager = manager }
+        .onChange(of: drawing) { _, _ in pdf.menu = nil }
+        .onChange(of: layout) { _, _ in pdf.menu = nil }
         .onChange(of: session.selectedAnnotationID) { _, id in
+            if pdf.menu?.id != id { pdf.menu = nil }
             guard let id else { return }
-            showPanel = true
-            // If the annotation was tapped in the PDF it is already visible: don't scroll.
+            // Tapped in the PDF: it is already visible and the quick menu is showing.
             if tappedInPDF { tappedInPDF = false; return }
+            showPanel = true
             guard let r = session.resolutions[id], r.status != .notFound else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 pdf.reveal(page: r.page, range: r.pageRange)
@@ -115,8 +121,10 @@ struct DocumentView: View {
                     tappedInPDF = id != nil
                     session.selectedAnnotationID = id
                 },
-                onInkChanged: { page, drawing in session.setInk(page: page, drawing: drawing) }
+                onInkChanged: { page, drawing in session.setInk(page: page, drawing: drawing) },
+                onErase: { id in session.delete(id) }
             )
+            .overlay { quickMenu }
         } else if session.isCompiling {
             ProgressView("Compiling…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -140,6 +148,34 @@ struct DocumentView: View {
         }
     }
 
+    /// Colors, note and delete, right above the annotation that was tapped.
+    @ViewBuilder private var quickMenu: some View {
+        GeometryReader { geo in
+            if let menu = pdf.menu, let annotation = session.annotations.first(where: { $0.id == menu.id }) {
+                let width: CGFloat = 300, height: CGFloat = 48
+                let above = menu.rect.minY - height / 2 - 10
+                let y = above > height / 2 ? above : menu.rect.maxY + height / 2 + 10
+                AnnotationQuickMenu(
+                    annotation: annotation,
+                    onColor: { session.setColor($0, of: annotation.id) },
+                    onNote: {
+                        pdf.menu = nil
+                        showPanel = true
+                    },
+                    onDelete: {
+                        pdf.menu = nil
+                        session.delete(annotation.id)
+                    }
+                )
+                .frame(height: height)
+                .position(x: min(max(menu.rect.midX, width / 2 + 8), geo.size.width - width / 2 - 8),
+                          y: min(y, geo.size.height - height / 2 - 8))
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy(duration: 0.15), value: pdf.menu)
+    }
+
     // MARK: - Toolbar
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -153,6 +189,22 @@ struct DocumentView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             #if os(iOS)
+            // On Mac, Edit ▸ Undo and ⌘Z do the same.
+            let _ = session.undoRevision
+            Button {
+                undoManager?.undo()
+            } label: {
+                Label("Undo", systemImage: "arrow.uturn.backward")
+            }
+            .help(undoManager?.undoMenuItemTitle ?? String(localized: "Undo"))
+            .disabled(!(undoManager?.canUndo ?? false))
+            Button {
+                undoManager?.redo()
+            } label: {
+                Label("Redo", systemImage: "arrow.uturn.forward")
+            }
+            .help(undoManager?.redoMenuItemTitle ?? String(localized: "Redo"))
+            .disabled(!(undoManager?.canRedo ?? false))
             if layout != .source {
                 Button {
                     drawing.toggle()
@@ -209,7 +261,8 @@ struct DocumentView: View {
 
     #if DEBUG
     /// Only for screenshots and testing during development: `-demoSelect <text>` selects
-    /// that text in the PDF, `-demoNote YES` also opens the note sheet.
+    /// that text in the PDF, `-demoNote YES` also opens the note sheet, `-demoMenu YES`
+    /// shows the quick menu of the first annotation as if it had been tapped.
     private func runDemoHooks() async {
         guard session.pdf != nil else { return }
         let defaults = UserDefaults.standard
@@ -226,6 +279,15 @@ struct DocumentView: View {
                     noteDraft = NoteDraft(selection: found, quote: found.string ?? "")
                 }
             }
+        }
+        if defaults.bool(forKey: "demoMenu") {
+            try? await Task.sleep(for: .milliseconds(900))
+        }
+        if defaults.bool(forKey: "demoMenu"), let first = session.annotations.first,
+           let r = session.resolutions[first.id], let page = pdf.document?.page(at: r.page) {
+            tappedInPDF = true
+            session.selectedAnnotationID = first.id
+            pdf.showMenu(for: first.id, on: page)
         }
         if defaults.bool(forKey: "demoDraw") {
             try? await Task.sleep(for: .milliseconds(400))
@@ -336,3 +398,46 @@ private struct NoteSheet: View {
         .frame(minWidth: 380, minHeight: 320)
     }
 }
+
+private struct AnnotationQuickMenu: View {
+    let annotation: StudyAnnotation
+    let onColor: (HighlightColor) -> Void
+    let onNote: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(HighlightColor.allCases) { color in
+                Button { onColor(color) } label: {
+                    Circle()
+                        .fill(color.color)
+                        .frame(width: 24, height: 24)
+                        .overlay(Circle().strokeBorder(.primary.opacity(annotation.color == color ? 0.8 : 0), lineWidth: 2.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(color.label)
+            }
+            Divider().frame(height: 24)
+            Button(action: onNote) {
+                Image(systemName: annotation.body.isEmpty ? "note.text.badge.plus" : "note.text")
+                    .font(.system(size: 17))
+            }
+            .buttonStyle(.plain)
+            .help(annotation.body.isEmpty ? String(localized: "Add a note") : String(localized: "Edit note"))
+            .accessibilityLabel(annotation.body.isEmpty ? String(localized: "Add a note") : String(localized: "Edit note"))
+            Button(role: .destructive, action: onDelete) {
+                Image(systemName: "trash").font(.system(size: 17)).foregroundStyle(.red)
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "Delete"))
+            .accessibilityLabel(String(localized: "Delete"))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .fixedSize()
+    }
+}
+

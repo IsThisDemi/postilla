@@ -27,6 +27,8 @@ final class InkCanvasView: PKCanvasView {
 /// splits it into pieces of handwriting attached to lines of text.
 final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvasViewDelegate {
     var onChange: ((Int, PKDrawing) -> Void)?
+    /// The eraser touched a point (top-down page coordinates) on a page.
+    var onErase: ((Int, CGPoint) -> Void)?
     private(set) var isDrawing = false
 
     private var ink: [InkAnnotation] = []
@@ -102,9 +104,29 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
             if let canvas { self?.render(canvas) }
         }
         toolPicker.addObserver(canvas)
+        // Lets the eraser remove highlights too, not just handwriting.
+        let eraser = UILongPressGestureRecognizer(target: self, action: #selector(eraserMoved(_:)))
+        eraser.minimumPressDuration = 0
+        eraser.cancelsTouchesInView = false
+        eraser.delaysTouchesBegan = false
+        eraser.delegate = self
+        #if !targetEnvironment(simulator)
+        // Fingers scroll the page; only the pencil erases (as it is the one drawing).
+        eraser.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        #endif
+        canvas.addGestureRecognizer(eraser)
         canvases[key] = canvas
         render(canvas)
         return canvas
+    }
+
+    @objc private func eraserMoved(_ gesture: UILongPressGestureRecognizer) {
+        guard isDrawing, gesture.state == .began || gesture.state == .changed,
+              toolPicker.selectedTool is PKEraserTool,
+              let canvas = gesture.view as? InkCanvasView, let s = scale(for: canvas)
+        else { return }
+        let p = gesture.location(in: canvas)
+        onErase?(canvas.pageIndex, CGPoint(x: p.x / s, y: p.y / s))
     }
 
     func pdfView(_ view: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
@@ -137,6 +159,11 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
         canvas.rendered = canvas.drawing
         originatedHere.insert(canvas.pageIndex)
         onChange?(canvas.pageIndex, canvas.drawing.transformed(using: CGAffineTransform(scaleX: 1 / s, y: 1 / s)))
+    }
+}
+extension InkOverlayController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
     }
 }
 #endif

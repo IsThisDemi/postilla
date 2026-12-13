@@ -33,6 +33,14 @@ final class DocumentSession: ObservableObject, Identifiable {
 
     var errors: [TypstDiagnostic] { diagnostics.filter(\.isError) }
 
+    /// Undo stack for annotation changes (set by the view from its environment).
+    weak var undoManager: UndoManager? {
+        didSet { observeUndoManager() }
+    }
+    /// Bumped whenever the undo stack changes, so toolbar buttons refresh.
+    @Published private(set) var undoRevision = 0
+    private var undoObservers: [NSObjectProtocol] = []
+
     /// Errors and warnings about this file, to underline in the editor.
     var editorIssues: [EditorIssue] {
         let main = String(url.standardizedFileURL.path.dropFirst(root.standardizedFileURL.path.count))
@@ -72,6 +80,9 @@ final class DocumentSession: ObservableObject, Identifiable {
         watchTask?.cancel()
         compileTask?.cancel()
         saveTask?.cancel()
+        undoObservers.forEach(NotificationCenter.default.removeObserver)
+        // The undo manager belongs to the window and outlives this document.
+        undoManager?.removeAllActions(withTarget: self)
     }
 
     // MARK: - Compilation
@@ -232,6 +243,7 @@ final class DocumentSession: ObservableObject, Identifiable {
     @discardableResult
     func annotate(selection: PDFSelection, kind: AnnotationKind, color: HighlightColor, body: String = "") -> [StudyAnnotation] {
         guard let pdf else { return [] }
+        registerUndo(kind == .note ? String(localized: "Add Note") : String(localized: "Highlight"))
         var created: [StudyAnnotation] = []
         for page in selection.pages {
             let index = pdf.index(for: page)
@@ -256,15 +268,65 @@ final class DocumentSession: ObservableObject, Identifiable {
 
     func update(_ annotation: StudyAnnotation) {
         guard let i = annotations.firstIndex(where: { $0.id == annotation.id }) else { return }
+        // Color changes can be undone; typing in a note uses the text field's own undo.
+        if annotations[i].color != annotation.color { registerUndo(String(localized: "Change Color")) }
         annotations[i] = annotation
         persistAnnotations()
     }
 
+    func setColor(_ color: HighlightColor, of id: String) {
+        guard var annotation = annotations.first(where: { $0.id == id }), annotation.color != color else { return }
+        annotation.color = color
+        update(annotation)
+    }
+
     func delete(_ id: String) {
+        guard let annotation = annotations.first(where: { $0.id == id }) else { return }
+        registerUndo(annotation.kind == .note ? String(localized: "Delete Note") : String(localized: "Delete Highlight"))
         annotations.removeAll { $0.id == id }
         resolutions[id] = nil
         if selectedAnnotationID == id { selectedAnnotationID = nil }
         persistAnnotations()
+    }
+
+    // MARK: - Undo
+
+    /// Records the current annotations so the next change can be undone.
+    /// Undoing restores this snapshot and records the state it replaced, for redo.
+    private func registerUndo(_ name: String) {
+        guard let undoManager else { return }
+        let snapshot = annotations
+        undoManager.registerUndo(withTarget: self) { session in
+            MainActor.assumeIsolated { session.restore(snapshot, actionName: name) }
+        }
+        undoManager.setActionName(name)
+    }
+
+    private func restore(_ snapshot: [StudyAnnotation], actionName: String) {
+        registerUndo(actionName)
+        annotations = snapshot
+        for a in snapshot where resolutions[a.id] == nil {
+            resolutions[a.id] = AnchorEngine.resolve(a.anchor, in: pageTexts)
+        }
+        if let id = selectedAnnotationID, !snapshot.contains(where: { $0.id == id }) {
+            selectedAnnotationID = nil
+        }
+        persistAnnotations()
+    }
+
+    private func observeUndoManager() {
+        undoObservers.forEach(NotificationCenter.default.removeObserver)
+        undoObservers = []
+        guard let undoManager else { return }
+        // Not NSUndoManagerCheckpoint: reading `canUndo` posts it, and the toolbar
+        // reads `canUndo` when it refreshes, which would loop forever.
+        let names: [Notification.Name] = [.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange,
+                                           .NSUndoManagerDidRedoChange]
+        undoObservers = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: undoManager, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.undoRevision &+= 1 }
+            }
+        }
     }
 
     // MARK: - Handwriting

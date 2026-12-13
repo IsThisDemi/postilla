@@ -105,4 +105,76 @@ final class DocumentSessionTests: XCTestCase {
         await edit(session) { $0 = $0.replacingOccurrences(of: paragraph, with: "") }
         XCTAssertEqual(session.detachedInkCount, 1)
     }
+
+    // MARK: - Undo
+
+    /// Lets the run loop close the current undo group, as it does between user actions.
+    private func endOfEvent() async {
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+
+    func testDeletingAHighlightCanBeUndoneAndRedone() async throws {
+        let (project, session) = try await openSession()
+        let undo = UndoManager()
+        session.undoManager = undo
+
+        let id = try XCTUnwrap(session.annotate(selection: try selection("Every step shrinks the error", in: session),
+                                                kind: .highlight, color: .yellow).first?.id)
+        await endOfEvent()
+        session.delete(id)
+        await endOfEvent()
+        XCTAssertTrue(session.annotations.isEmpty)
+        XCTAssertEqual(undo.undoActionName, "Delete Highlight")
+
+        undo.undo()
+        XCTAssertEqual(session.annotations.map(\.id), [id])
+        XCTAssertEqual(session.resolutions[id]?.status, .exact)
+        XCTAssertEqual(AnnotationFile.load(for: project.document).annotations.map(\.id), [id], "undo is saved to disk")
+
+        await endOfEvent()
+        undo.redo()
+        XCTAssertTrue(session.annotations.isEmpty)
+
+        // Undo twice: the deletion, then the creation.
+        await endOfEvent()
+        undo.undo()
+        await endOfEvent()
+        undo.undo()
+        XCTAssertTrue(session.annotations.isEmpty)
+        XCTAssertFalse(undo.canUndo)
+    }
+
+    func testColorChangeCanBeUndone() async throws {
+        let (_, session) = try await openSession()
+        let undo = UndoManager()
+        session.undoManager = undo
+
+        let id = try XCTUnwrap(session.annotate(selection: try selection("Neither test alone is safe.", in: session),
+                                                kind: .highlight, color: .yellow).first?.id)
+        await endOfEvent()
+        session.setColor(.blue, of: id)
+        await endOfEvent()
+        XCTAssertEqual(session.annotations.first?.color, .blue)
+        XCTAssertEqual(undo.undoActionName, "Change Color")
+
+        undo.undo()
+        XCTAssertEqual(session.annotations.first?.color, .yellow)
+    }
+
+    func testEditingANoteDoesNotFloodTheUndoStack() async throws {
+        let (_, session) = try await openSession()
+        let undo = UndoManager()
+        session.undoManager = undo
+
+        var note = try XCTUnwrap(session.annotate(selection: try selection("It needs a good starting point.", in: session),
+                                                  kind: .note, color: .green).first)
+        await endOfEvent()
+        for word in ["Try", "Try bisection", "Try bisection first"] {
+            note.body = word
+            session.update(note)
+        }
+        await endOfEvent()
+        XCTAssertEqual(undo.undoActionName, "Add Note", "typing a note is undone by the text field, not here")
+    }
 }
+

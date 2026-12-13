@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.jpg" width="760" alt="Postilla on iPad: a Typst document with highlights, notes and handwriting">
+  <img src="docs/mac-study.jpg" width="900" alt="Postilla on Mac: a Typst document with highlights, notes, handwriting and the annotations panel">
 </p>
 
 ---
@@ -71,17 +71,26 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 
 ## Screenshots
 
+### Mac
+
+<p align="center">
+  <img src="docs/mac-dark.jpg" width="900" alt="Postilla on Mac in dark mode: source editor and preview side by side, with search">
+  <br><sub><b>Source and preview side by side.</b> Syntax coloring on the left, the compiled document on the right, every search match highlighted.</sub>
+</p>
+
+### iPad
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/edited.jpg" alt="Annotations re-attached after the text was edited"><br><sub><b>Edit freely.</b> A sentence was rewritten and a paragraph added in VS Code, and the highlights followed the text.</sub></td>
+    <td width="50%"><img src="docs/hero.jpg" alt="Highlights, notes and handwriting with the annotations panel"><br><sub><b>Everything in one place.</b> Highlights, notes and handwriting, grouped by page in the annotations panel.</sub></td>
+    <td width="50%"><img src="docs/menu.jpg" alt="Quick menu above a highlight"><br><sub><b>Change it in place.</b> Tap a highlight to recolor it, open its note, find it in the source or delete it.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/edited.jpg" alt="Annotations re-attached after the text was edited"><br><sub><b>Edit freely.</b> A sentence was reworded and a paragraph added, and every highlight and pen mark followed its text.</sub></td>
     <td width="50%"><img src="docs/pencil.jpg" alt="Apple Pencil tools on a Typst document"><br><sub><b>Write by hand.</b> The Apple Pencil tools, right on top of the compiled document.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/split.jpg" alt="Split view with editor and live preview"><br><sub><b>Edit and preview side by side.</b> The preview updates as you type.</sub></td>
     <td width="50%"><img src="docs/dark.jpg" alt="Dark mode editor with an error underlined"><br><sub><b>Errors where they are.</b> Underlined in the source, while the last good preview stays visible.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/menu.jpg" alt="Quick menu above a highlight"><br><sub><b>Change it in place.</b> Tap a highlight to recolor it, open its note, find it in the source or delete it.</sub></td>
     <td width="50%"><img src="docs/jump.jpg" alt="Jumping between the PDF and the source"><br><sub><b>Page to source and back.</b> The word you clicked is selected in the editor, and its line flashes in the PDF.</sub></td>
   </tr>
 </table>

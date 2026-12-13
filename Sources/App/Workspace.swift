@@ -9,6 +9,13 @@ import SwiftUI
 final class Workspace: ObservableObject {
     @Published private(set) var folder: URL?
     @Published private(set) var files: [URL] = []
+    /// Last change and number of annotations of each file, for the sidebar.
+    @Published private(set) var details: [URL: FileDetails] = [:]
+
+    struct FileDetails: Equatable {
+        var modified: Date?
+        var annotations = 0
+    }
     @Published var selectedFile: URL? {
         didSet { if selectedFile != oldValue { openSelected() } }
     }
@@ -28,6 +35,8 @@ final class Workspace: ObservableObject {
             }
             return
         }
+        // `-welcome YES` starts as on first launch.
+        if UserDefaults.standard.bool(forKey: "welcome") { return }
         #endif
         restore()
     }
@@ -50,7 +59,7 @@ final class Workspace: ObservableObject {
 
     func rescan() {
         guard let folder else { files = []; return }
-        let keys: [URLResourceKey] = [.isDirectoryKey]
+        let keys: [URLResourceKey] = [.isDirectoryKey, .contentModificationDateKey]
         guard let enumerator = FileManager.default.enumerator(
             at: folder, includingPropertiesForKeys: keys,
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
@@ -61,6 +70,17 @@ final class Workspace: ObservableObject {
             if url.pathExtension.lowercased() == "typ" { found.append(url) }
         }
         files = found.sorted { relativePath($0).localizedStandardCompare(relativePath($1)) == .orderedAscending }
+        refreshDetails()
+    }
+
+    func refreshDetails() {
+        var out: [URL: FileDetails] = [:]
+        for url in files {
+            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            let saved = AnnotationFile.load(for: url)
+            out[url] = FileDetails(modified: modified, annotations: saved.annotations.count + saved.ink.count)
+        }
+        details = out
     }
 
     func relativePath(_ url: URL) -> String {
@@ -76,6 +96,7 @@ final class Workspace: ObservableObject {
 
     private func openSelected() {
         session?.save()
+        refreshDetails()
         guard let selectedFile, let folder else { session = nil; return }
         session = DocumentSession(url: selectedFile, root: folder)
         UserDefaults.standard.set(relativePath(selectedFile), forKey: Self.lastFileKey)

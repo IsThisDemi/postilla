@@ -44,6 +44,8 @@ struct DocumentView: View {
     /// Handwriting with Apple Pencil (iPad only).
     @State private var drawing = false
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.toggleSidebar) private var toggleSidebar
     @State private var cursor = EditorCursor()
     @State private var searching = false
     @State private var query = ""
@@ -61,6 +63,10 @@ struct DocumentView: View {
         .navigationTitle(session.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarRole(.editor)
+        .sensoryFeedback(.impact(weight: .light), trigger: session.annotations.count)
+        #else
+        .navigationSubtitle(statusText)
         #endif
         .toolbar { toolbar }
         .inspector(isPresented: $showPanel) {
@@ -73,8 +79,9 @@ struct DocumentView: View {
             defaultFilename: String(localized: "\(session.title) (annotated)")
         ) { _ in }
         .sheet(item: $noteDraft) { draft in
-            NoteSheet(quote: draft.quote, color: activeColor) { body in
-                session.annotate(selection: draft.selection, kind: .note, color: activeColor, body: body)
+            NoteSheet(quote: draft.quote, color: activeColor) { body, color in
+                activeColor = color
+                session.annotate(selection: draft.selection, kind: .note, color: color, body: body)
                 pdf.clearSelection()
             }
         }
@@ -248,7 +255,23 @@ struct DocumentView: View {
     // MARK: - Toolbar
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
+        // On iPad the title stays on the left and the view switcher sits in the middle.
+        #if os(iOS)
+        let layoutPlacement = ToolbarItemPlacement.secondaryAction
+        #else
+        let layoutPlacement = ToolbarItemPlacement.principal
+        #endif
+        #if os(iOS)
+        if let toggleSidebar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: toggleSidebar) {
+                    Label("Documents", systemImage: "sidebar.left")
+                }
+                .help("Show or hide the documents")
+            }
+        }
+        #endif
+        ToolbarItem(placement: layoutPlacement) {
             Picker("View", selection: $layout) {
                 ForEach(DocumentLayout.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
             }
@@ -258,6 +281,9 @@ struct DocumentView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             #if os(iOS)
+            if session.isCompiling {
+                ProgressView().controlSize(.small)
+            }
             // On Mac, Edit ▸ Undo and ⌘Z do the same.
             let _ = session.undoRevision
             Button {
@@ -284,23 +310,13 @@ struct DocumentView: View {
             }
             #endif
             if layout != .source && !drawing {
-                ForEach(HighlightColor.allCases) { color in
-                    Button {
-                        activeColor = color
-                        highlight(color)
-                    } label: {
-                        Image(systemName: activeColor == color ? "highlighter" : "circle.fill")
-                            .foregroundStyle(color.color)
-                    }
-                    .help("Highlight in \(color.label.lowercased())")
-                    .disabled(!pdf.hasSelection)
-                }
+                highlighterMenu
                 Button {
                     if let selection = pdf.selection {
                         noteDraft = NoteDraft(selection: selection, quote: selection.string ?? "")
                     }
                 } label: {
-                    Label("Note", systemImage: "note.text.badge.plus")
+                    Label("Note", systemImage: "text.bubble")
                 }
                 .help("Add a note to the selected text")
                 .disabled(!pdf.hasSelection)
@@ -317,16 +333,38 @@ struct DocumentView: View {
             Button {
                 showPanel.toggle()
             } label: {
-                Label("Annotations", systemImage: "list.bullet.rectangle")
+                Label("Annotations", systemImage: "sidebar.right")
             }
             .help("Show annotations")
             moreMenu
-            status
         }
+    }
+
+    /// One tap highlights the selection in the current color; holding it
+    /// (or clicking the arrow on Mac) picks another color.
+    private var highlighterMenu: some View {
+        Menu {
+            Picker("Color", selection: $activeColor) {
+                ForEach(HighlightColor.allCases) { color in
+                    Label { Text(color.label) } icon: { color.swatch }
+                        .tag(color)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Label { Text("Highlight") } icon: { activeColor.highlighterIcon(dark: colorScheme == .dark) }
+        } primaryAction: {
+            highlight(activeColor)
+        }
+        .help(pdf.hasSelection ? String(localized: "Highlight in \(activeColor.label.lowercased())")
+                               : String(localized: "Select some text to highlight it"))
     }
 
     private var moreMenu: some View {
         Menu {
+            #if os(iOS)
+            Section(statusText) {}
+            #endif
             Button {
                 guard let selection = pdf.selection, let start = pdf.startPoint(of: selection) else { return }
                 Task { await showInSource(page: start.page, point: start.point) }
@@ -356,17 +394,11 @@ struct DocumentView: View {
         .help("More")
     }
 
-    private var status: some View {
-        Group {
-            if session.isCompiling {
-                ProgressView().controlSize(.small)
-            } else if session.hasUnsavedChanges {
-                Image(systemName: "pencil.circle").foregroundStyle(.secondary).help("Changes not saved yet")
-            } else {
-                Image(systemName: "checkmark.circle").foregroundStyle(.secondary)
-                    .help("Saved · compiled in \(Int(session.lastCompileMs)) ms")
-            }
-        }
+    /// Saved, being compiled or edited: shown under the title on Mac, in the ⋯ menu on iPad.
+    private var statusText: String {
+        if session.isCompiling { return String(localized: "Compiling…") }
+        if session.hasUnsavedChanges { return String(localized: "Edited") }
+        return String(localized: "Saved · compiled in \(Int(session.lastCompileMs)) ms")
     }
 
     #if DEBUG
@@ -374,7 +406,7 @@ struct DocumentView: View {
     /// that text in the PDF, `-demoNote YES` also opens the note sheet, `-demoMenu YES`
     /// shows the quick menu of the first annotation as if it had been tapped,
     /// `-demoSearch <text>` searches the PDF, `-demoJump <text>` jumps from the PDF
-    /// to the source and back.
+    /// to the source and back, `-demoBreak <text>` inserts broken source after the first compile.
     private func runDemoHooks() async {
         guard session.pdf != nil else { return }
         let defaults = UserDefaults.standard
@@ -419,6 +451,12 @@ struct DocumentView: View {
                 cursor.range = NSRange(location: offset, length: 0)
                 await showInPDF()
             }
+        }
+        if let text = defaults.string(forKey: "demoBreak"),
+           let at = session.text.range(of: "= Newton") {
+            // An error after a good compile: the last good preview stays.
+            try? await Task.sleep(for: .milliseconds(500))
+            session.text.insert(contentsOf: text + "\n\n", at: at.lowerBound)
         }
         if defaults.bool(forKey: "demoDraw") {
             try? await Task.sleep(for: .milliseconds(400))
@@ -499,18 +537,26 @@ private struct Banner<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        HStack {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(color)
-            Text(text).font(.callout)
-            Spacer()
-            actions
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(color)
+                    .font(.body.weight(.semibold))
+                Text(text).font(.callout)
+                Spacer(minLength: 8)
+                actions
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(color.opacity(0.10))
+            Divider()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(color.opacity(0.12))
     }
 }
 
+/// Compile errors, docked under the content. Tapping one selects it in the source.
 private struct DiagnosticsBar: View {
     let diagnostics: [TypstDiagnostic]
     let onSelect: (TypstDiagnostic) -> Void
@@ -518,62 +564,124 @@ private struct DiagnosticsBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
+            HStack(spacing: 8) {
+                Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+                Text(diagnostics.count == 1 ? String(localized: "1 error") : String(localized: "\(diagnostics.count) errors"))
+                    .font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("The preview shows the last version without errors.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 4)
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
                     ForEach(diagnostics) { d in
                         Button { onSelect(d) } label: {
-                            HStack(alignment: .firstTextBaseline) {
-                                Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
-                                VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
                                     Text(d.message).font(.callout)
-                                    if !d.location.isEmpty {
-                                        Text(d.location).font(.caption).foregroundStyle(.secondary)
+                                    ForEach(d.hints, id: \.self) { hint in
+                                        Label(hint, systemImage: "lightbulb")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                     }
-                                    ForEach(d.hints, id: \.self) { Text("hint: \($0)").font(.caption).foregroundStyle(.secondary) }
                                 }
-                                Spacer()
+                                Spacer(minLength: 8)
+                                if !d.location.isEmpty {
+                                    Text(d.location)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(10)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 10)
             }
-            .frame(maxHeight: 120)
+            .frame(maxHeight: 132)
         }
-        .background(.red.opacity(0.06))
+        .background(.bar)
     }
 }
 
 private struct NoteSheet: View {
     let quote: String
-    let color: HighlightColor
-    let onSave: (String) -> Void
-    @State private var body_ = ""
+    @State var color: HighlightColor
+    let onSave: (String, HighlightColor) -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
+
+    init(quote: String, color: HighlightColor, onSave: @escaping (String, HighlightColor) -> Void) {
+        self.quote = quote
+        _color = State(initialValue: color)
+        self.onSave = onSave
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Selected Text") {
-                    Text(quote).font(.callout).foregroundStyle(.secondary).lineLimit(6)
+                Section {
+                    HStack(alignment: .top, spacing: 12) {
+                        Capsule()
+                            .fill(color.color)
+                            .frame(width: 4)
+                        Text(quote)
+                            .font(.system(.body, design: .serif))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(6)
+                    }
+                    .padding(.vertical, 2)
+                    HStack(spacing: 14) {
+                        ForEach(HighlightColor.allCases) { c in
+                            Button { color = c } label: {
+                                Circle()
+                                    .fill(c.color)
+                                    .frame(width: 26, height: 26)
+                                    .overlay(Circle().strokeBorder(.primary.opacity(c == color ? 0.75 : 0), lineWidth: 2.5))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(c.label)
+                            .accessibilityAddTraits(c == color ? .isSelected : [])
+                        }
+                    }
+                } header: {
+                    Text("Selected Text")
                 }
                 Section("Note") {
-                    TextField("Write your note…", text: $body_, axis: .vertical)
-                        .lineLimit(4...12)
+                    TextField("Write your note…", text: $text, axis: .vertical)
+                        .lineLimit(5...12)
+                        .focused($focused)
                 }
             }
             .formStyle(.grouped)
             .navigationTitle("New Note")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { onSave(body_); dismiss() }
+                    Button("Save") { onSave(text, color); dismiss() }
+                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .onAppear { focused = true }
         }
-        .frame(minWidth: 380, minHeight: 320)
+        .frame(minWidth: 420, minHeight: 360)
     }
 }
 
@@ -639,6 +747,65 @@ struct PDFFile: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
+    }
+}
+
+extension HighlightColor {
+    /// A small colored dot for menus, which otherwise draw icons in one color.
+    var swatch: Image {
+        #if os(iOS)
+        let size = CGSize(width: 20, height: 20)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            platformColor.setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: size).insetBy(dx: 2, dy: 2)).fill()
+        }
+        return Image(uiImage: image.withRenderingMode(.alwaysOriginal))
+        #else
+        let image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
+            platformColor.setFill()
+            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+            return true
+        }
+        image.isTemplate = false
+        return Image(nsImage: image)
+        #endif
+    }
+}
+
+extension HighlightColor {
+    /// Highlighter symbol with a bar in this color underneath, like the text
+    /// color button in Pages: it shows which color one tap will use.
+    func highlighterIcon(dark: Bool) -> Image {
+        #if os(iOS)
+        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+        let ink = dark ? UIColor.white : UIColor.black
+        guard let symbol = UIImage(systemName: "highlighter", withConfiguration: config)?
+            .withTintColor(ink.withAlphaComponent(0.85), renderingMode: .alwaysOriginal) else { return Image(systemName: "highlighter") }
+        let size = CGSize(width: max(symbol.size.width, 22), height: symbol.size.height + 6)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            symbol.draw(at: CGPoint(x: (size.width - symbol.size.width) / 2, y: 0))
+            platformColor.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 2, y: size.height - 4, width: size.width - 4, height: 4), cornerRadius: 2).fill()
+        }
+        return Image(uiImage: image.withRenderingMode(.alwaysOriginal))
+        #else
+        guard let symbol = NSImage(systemSymbolName: "highlighter", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular)) else { return Image(systemName: "highlighter") }
+        let size = NSSize(width: max(symbol.size.width, 18), height: symbol.size.height + 5)
+        let image = NSImage(size: size, flipped: false) { _ in
+            let tinted = symbol.copy() as! NSImage
+            tinted.lockFocus()
+            (dark ? NSColor.white : NSColor.black).withAlphaComponent(0.8).set()
+            NSRect(origin: .zero, size: tinted.size).fill(using: .sourceAtop)
+            tinted.unlockFocus()
+            tinted.draw(at: NSPoint(x: (size.width - symbol.size.width) / 2, y: 5), from: .zero, operation: .sourceOver, fraction: 1)
+            self.platformColor.setFill()
+            NSBezierPath(roundedRect: NSRect(x: 2, y: 0, width: size.width - 4, height: 3), xRadius: 1.5, yRadius: 1.5).fill()
+            return true
+        }
+        image.isTemplate = false
+        return Image(nsImage: image)
+        #endif
     }
 }
 

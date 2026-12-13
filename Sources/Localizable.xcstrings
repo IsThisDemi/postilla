@@ -11,6 +11,16 @@
         }
       }
     },
+    "%lld errors": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld errori"
+          }
+        }
+      }
+    },
     "%lld handwritten marks": {
       "localizations": {
         "it": {
@@ -41,6 +51,16 @@
         }
       }
     },
+    "1 error": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 errore"
+          }
+        }
+      }
+    },
     "1 handwritten mark": {
       "localizations": {
         "it": {
@@ -57,6 +77,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 non trova più la sua riga ed è rimasta dov'era"
+          }
+        }
+      }
+    },
+    "A real Typst editor": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un vero editor Typst"
           }
         }
       }
@@ -97,6 +127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi una nota…"
+          }
+        }
+      }
+    },
+    "All": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutte"
           }
         }
       }
@@ -151,12 +191,12 @@
         }
       }
     },
-    "Changes not saved yet": {
+    "Choose Another Folder": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modifiche non ancora salvate"
+            "value": "Scegli un’altra cartella"
           }
         }
       }
@@ -171,12 +211,22 @@
         }
       }
     },
-    "Choose the folder that contains your .typ files.": {
+    "Choose the folder that contains your .typ files. Your files are never modified.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scegli la cartella che contiene i tuoi file .typ."
+            "value": "Scegli la cartella che contiene i tuoi file .typ. I tuoi file non vengono mai modificati."
+          }
+        }
+      }
+    },
+    "Circle, underline and scribble in the margins.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerchia, sottolinea e scrivi a margine."
           }
         }
       }
@@ -197,6 +247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chiudi la ricerca"
+          }
+        }
+      }
+    },
+    "Color": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore"
           }
         }
       }
@@ -251,12 +311,42 @@
         }
       }
     },
+    "Documents": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documenti"
+          }
+        }
+      }
+    },
     "Edit note": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Modifica nota"
+          }
+        }
+      }
+    },
+    "Edit the source and every mark follows its text.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica il sorgente e ogni segno segue il suo testo."
+          }
+        }
+      }
+    },
+    "Edited": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modificato"
           }
         }
       }
@@ -321,6 +411,16 @@
         }
       }
     },
+    "Handwriting": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrittura a mano"
+          }
+        }
+      }
+    },
     "Highlight": {
       "localizations": {
         "it": {
@@ -341,12 +441,52 @@
         }
       }
     },
+    "Highlights": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenziazioni"
+          }
+        }
+      }
+    },
+    "Highlights and notes that stay put": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenziazioni e note che restano al loro posto"
+          }
+        }
+      }
+    },
     "Keep Mine": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Tieni la mia"
+          }
+        }
+      }
+    },
+    "Look for new files": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nuovi file"
+          }
+        }
+      }
+    },
+    "Mark up your Typst documents like paper. Edit them like code.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annota i tuoi documenti Typst come su carta. Modificali come codice."
           }
         }
       }
@@ -381,16 +521,6 @@
         }
       }
     },
-    "No .typ files in this folder": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nessun file .typ in questa cartella"
-          }
-        }
-      }
-    },
     "No Annotations": {
       "localizations": {
         "it": {
@@ -407,6 +537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessuna anteprima"
+          }
+        }
+      }
+    },
+    "No Typst Files": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun file Typst"
           }
         }
       }
@@ -441,12 +581,42 @@
         }
       }
     },
+    "Not Found in the Document": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non trovate nel documento"
+          }
+        }
+      }
+    },
     "Note": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Nota"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        }
+      }
+    },
+    "Nothing here yet.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora niente qui."
           }
         }
       }
@@ -481,6 +651,16 @@
         }
       }
     },
+    "Open a folder": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri una cartella"
+          }
+        }
+      }
+    },
     "Orange": {
       "localizations": {
         "it": {
@@ -497,16 +677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "pagina %lld"
-          }
-        }
-      }
-    },
-    "Page %lld · text changed, re-attached": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "pagina %lld · testo modificato, ricollegata"
           }
         }
       }
@@ -611,12 +781,12 @@
         }
       }
     },
-    "Select a .typ file in the sidebar.": {
+    "Select a Typst file in the sidebar to start studying it.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seleziona un file .typ nella barra laterale."
+            "value": "Seleziona un file Typst nella barra laterale per iniziare a studiarlo."
           }
         }
       }
@@ -631,12 +801,32 @@
         }
       }
     },
+    "Select some text to highlight it": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona del testo per evidenziarlo"
+          }
+        }
+      }
+    },
     "Selected Text": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Testo selezionato"
+          }
+        }
+      }
+    },
+    "Show": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra"
           }
         }
       }
@@ -681,6 +871,16 @@
         }
       }
     },
+    "Show or hide the documents": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra o nascondi i documenti"
+          }
+        }
+      }
+    },
     "Source": {
       "localizations": {
         "it": {
@@ -711,12 +911,22 @@
         }
       }
     },
-    "Text no longer in the document": {
+    "Syntax colors, errors where they are and a live preview.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "testo non più presente nel documento"
+            "value": "Colori della sintassi, errori dove sono e anteprima dal vivo."
+          }
+        }
+      }
+    },
+    "Text changed, re-attached": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo cambiato, ricollegata"
           }
         }
       }
@@ -737,6 +947,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Il file è stato modificato da un'altra app mentre avevi modifiche non salvate."
+          }
+        }
+      }
+    },
+    "The preview shows the last version without errors.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’anteprima mostra l’ultima versione senza errori."
+          }
+        }
+      }
+    },
+    "This folder has no .typ files.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questa cartella non ci sono file .typ."
           }
         }
       }
@@ -771,12 +1001,32 @@
         }
       }
     },
+    "Welcome to Postilla": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benvenuto in Postilla"
+          }
+        }
+      }
+    },
     "Write by hand with Apple Pencil": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Scrivi a mano con Apple Pencil"
+          }
+        }
+      }
+    },
+    "Write with Apple Pencil": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi con Apple Pencil"
           }
         }
       }
@@ -797,16 +1047,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Giallo"
-          }
-        }
-      }
-    },
-    "hint: %@": {
-      "localizations": {
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "suggerimento: %@"
           }
         }
       }

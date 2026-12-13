@@ -208,6 +208,9 @@ struct PDFStudyView: PlatformViewRepresentable {
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         #if os(iOS)
+        // The "desk" the pages lie on, like Books and Files.
+        view.backgroundColor = .secondarySystemBackground
+        view.pageBreakMargins = UIEdgeInsets(top: 14, left: 0, bottom: 14, right: 0)
         view.pageShadowsEnabled = true
         // Must be set before assigning the document.
         view.pageOverlayViewProvider = context.coordinator.inkOverlay
@@ -216,6 +219,9 @@ struct PDFStudyView: PlatformViewRepresentable {
         tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
         #else
+        view.backgroundColor = .underPageBackgroundColor
+        view.pageBreakMargins = NSEdgeInsets(top: 14, left: 0, bottom: 14, right: 0)
+        view.pageShadowsEnabled = true
         let click = NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         click.delaysPrimaryMouseButtonEvents = false
         view.addGestureRecognizer(click)

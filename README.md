@@ -40,7 +40,8 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 
 - ✍️ **Apple Pencil, for real.** Pen, pencil, highlighter, eraser and lasso,
   right on the page. Circle a formula, underline a definition, draw an arrow in
-  the margin: each mark attaches to its line of text and follows it.
+  the margin: each mark attaches to its line of text and follows it. On Mac,
+  write with the mouse or trackpad using a pen, a marker and an eraser.
 - 🖍️ **Highlights and notes.** Select text, tap one of five colors, or add a
   typed note. Tap a highlight to recolor it, add a note or delete it right
   where it is, or rub it out with the Pencil eraser. Changed your mind? Undo
@@ -56,9 +57,13 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 - 🔁 **Edits that don't break anything.** Change the source in Postilla or in
   VS Code. The preview updates within a second, and every annotation is found
   again in the new layout.
-- ⚡ **Typst built in.** The full Typst compiler runs inside the app, with no
-  internet connection and nothing else to install. After an edit, the preview
-  recompiles in a few milliseconds.
+- ⚡ **Typst built in.** The full Typst compiler runs inside the app, with
+  nothing else to install. After an edit, the preview recompiles in a few
+  milliseconds.
+- 📦 **Typst packages.** `#import "@preview/cetz:0.5.3"` just works: packages
+  are downloaded from Typst Universe the first time and work offline after
+  that. On Mac, packages already downloaded by the Typst command-line tool are
+  used too, `@local` ones included.
 - 🎨 **A real editor.** Typst syntax coloring, with errors and warnings
   underlined at the exact spot. Tap an error to jump to it. While you fix it,
   the last good preview stays on screen.
@@ -128,7 +133,8 @@ Postilla is available in English and Italian and follows your device language.
 - **The compiler.** Typst is compiled to a static library
   ([`TypstBridge/`](TypstBridge)) with a small C interface. It keeps an
   incremental cache between compiles, which is why the preview updates so
-  quickly.
+  quickly. The library never touches the network: it reports the packages it
+  can't find, the app downloads them and compiles again.
 
 ## Build from source
 
@@ -162,8 +168,6 @@ xcodebuild test -project Postilla.xcodeproj -scheme PostillaTests -destination '
 
 ## Roadmap
 
-- Support for Typst `@preview` packages
-- Handwriting editing on Mac
 - Opening files stored only in iCloud Drive
 
 ## Project layout

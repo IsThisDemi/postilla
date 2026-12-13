@@ -216,5 +216,29 @@ final class DocumentSessionTests: XCTestCase {
         }
         XCTAssertFalse(reddish.isEmpty, "handwriting not drawn")
     }
+
+    func testHandwritingFromTheMouseCanBeUndone() async throws {
+        let (_, session) = try await openSession()
+        let undo = UndoManager()
+        session.undoManager = undo
+        let first = PKDrawing(strokes: [penStroke([CGPoint(x: 40, y: 60), CGPoint(x: 90, y: 62)])])
+        session.setInk(page: 0, drawing: first, undoable: true)
+        await endOfEvent()
+        session.setInk(page: 0, drawing: PKDrawing(strokes: first.strokes + [penStroke([CGPoint(x: 40, y: 90), CGPoint(x: 90, y: 92)])]),
+                       undoable: true)
+        await endOfEvent()
+        let strokes = { InkLayout.pageDrawing(page: 0, ink: session.ink, placements: session.inkPlacements).strokes.count }
+        XCTAssertEqual(strokes(), 2)
+        XCTAssertEqual(undo.undoActionName, "Handwriting")
+
+        undo.undo()
+        XCTAssertEqual(strokes(), 1)
+        await endOfEvent()
+        undo.undo()
+        XCTAssertEqual(strokes(), 0)
+        await endOfEvent()
+        undo.redo()
+        XCTAssertEqual(strokes(), 1)
+    }
 }
 

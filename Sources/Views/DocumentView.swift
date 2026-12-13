@@ -43,6 +43,7 @@ struct DocumentView: View {
     @State private var tappedInPDF = false
     /// Handwriting with Apple Pencil (iPad only).
     @State private var drawing = false
+    @State private var inkTool = InkTool()
     @Environment(\.undoManager) private var undoManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.toggleSidebar) private var toggleSidebar
@@ -56,8 +57,8 @@ struct DocumentView: View {
         VStack(spacing: 0) {
             banners
             content
-            if !session.errors.isEmpty {
-                DiagnosticsBar(diagnostics: session.errors, onSelect: goTo)
+            if !visibleErrors.isEmpty {
+                DiagnosticsBar(diagnostics: visibleErrors, onSelect: goTo)
             }
         }
         .navigationTitle(session.title)
@@ -105,6 +106,13 @@ struct DocumentView: View {
         }
     }
 
+    /// Errors, minus "package not found" for packages being downloaded.
+    private var visibleErrors: [TypstDiagnostic] {
+        let downloading = session.downloadingPackages
+        guard !downloading.isEmpty else { return session.errors }
+        return session.errors.filter { error in !downloading.contains { error.message.contains($0) } }
+    }
+
     // MARK: - Content
 
     @ViewBuilder private var content: some View {
@@ -139,11 +147,24 @@ struct DocumentView: View {
                     tappedInPDF = id != nil
                     session.selectedAnnotationID = id
                 },
-                onInkChanged: { page, drawing in session.setInk(page: page, drawing: drawing) },
+                onInkChanged: { page, drawing in
+                    #if os(macOS)
+                    session.setInk(page: page, drawing: drawing, undoable: true)
+                    #else
+                    session.setInk(page: page, drawing: drawing)
+                    #endif
+                },
                 onErase: { id in session.delete(id) },
+                inkTool: inkTool,
                 onJumpToSource: { page, point in Task { await showInSource(page: page, point: point) } }
             )
             .overlay { quickMenu }
+            #if os(macOS)
+            .overlay(alignment: .bottom) {
+                if drawing { InkToolPalette(tool: $inkTool).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            }
+            .animation(.snappy(duration: 0.2), value: drawing)
+            #endif
             .overlay(alignment: .top) {
                 if searching { searchBar }
             }
@@ -153,6 +174,8 @@ struct DocumentView: View {
                 guard !Task.isCancelled else { return }
                 pdf.search(query)
             }
+        } else if !session.downloadingPackages.isEmpty {
+            ProgressView("Downloading packages…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if session.isCompiling {
             ProgressView("Compiling…").frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -173,6 +196,17 @@ struct DocumentView: View {
         }
         if let error = session.loadError {
             Banner(color: .red, text: error) { EmptyView() }
+        }
+        if !session.downloadingPackages.isEmpty {
+            Banner(color: .accentColor, symbol: nil,
+                   text: String(localized: "Downloading \(session.downloadingPackages.joined(separator: ", "))…")) {
+                ProgressView().controlSize(.small)
+            }
+        }
+        if let error = session.packageError {
+            Banner(color: .orange, text: error) {
+                Button("Try Again") { session.retryPackages() }
+            }
         }
     }
 
@@ -300,15 +334,20 @@ struct DocumentView: View {
             }
             .help(undoManager?.redoMenuItemTitle ?? String(localized: "Redo"))
             .disabled(!(undoManager?.canRedo ?? false))
+            #endif
             if layout != .source {
                 Button {
                     drawing.toggle()
                 } label: {
                     Label("Handwrite", systemImage: drawing ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
                 }
+                #if os(macOS)
+                .help("Write by hand with the mouse or trackpad")
+                .keyboardShortcut("d", modifiers: [.command, .shift])
+                #else
                 .help("Write by hand with Apple Pencil")
+                #endif
             }
-            #endif
             if layout != .source && !drawing {
                 highlighterMenu
                 Button {
@@ -533,15 +572,18 @@ struct DocumentView: View {
 
 private struct Banner<Actions: View>: View {
     let color: Color
+    var symbol: String? = "exclamationmark.triangle.fill"
     let text: String
     @ViewBuilder let actions: Actions
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(color)
-                    .font(.body.weight(.semibold))
+                if let symbol {
+                    Image(systemName: symbol)
+                        .foregroundStyle(color)
+                        .font(.body.weight(.semibold))
+                }
                 Text(text).font(.callout)
                 Spacer(minLength: 8)
                 actions

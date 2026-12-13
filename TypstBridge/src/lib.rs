@@ -14,14 +14,16 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde::Serialize;
-use typst::diag::{FileError, FileResult, Severity, SourceDiagnostic, Warned};
+use typst::diag::{FileError, FileResult, PackageError, Severity, SourceDiagnostic, Warned};
 use typst::foundations::{Bytes, Datetime, Duration};
+use typst::syntax::package::PackageSpec;
 use typst::syntax::{FileId, RootedPath, Source, VirtualPath, VirtualRoot};
 use typst::text::{Font, FontBook};
 use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World, WorldExt};
 use typst_kit::datetime::Time;
 use typst_kit::files::{FileLoader, FileStore, FsRoot};
+use typst_kit::packages::FsPackages;
 use typst_kit::fonts::FontStore;
 use typst::introspection::PagedPosition;
 use typst::layout::{Abs, Point};
@@ -30,19 +32,33 @@ use typst_layout::PagedDocument;
 
 // ------------------------------------------------------------------ world
 
-/// Loads the project's files from the root folder. `@preview` packages are
-/// not supported yet (they would require network access).
+/// Loads the project's files from the root folder, and packages from the
+/// package folders. The bridge does no networking: packages that are not on
+/// disk are reported as missing, the app downloads them and calls
+/// `typst_bridge_install_package`, then compiles again.
 struct ProjectFiles {
     root: FsRoot,
+    /// Package folders (namespace/name/version), in order of priority.
+    /// The first one is where downloaded packages are installed.
+    packages: Vec<FsPackages>,
+    /// Packages requested by the last compile that are not on disk.
+    missing: Mutex<Vec<PackageSpec>>,
 }
 
 impl FileLoader for ProjectFiles {
     fn load(&self, id: FileId) -> FileResult<Bytes> {
         match id.root() {
             VirtualRoot::Project => self.root.load(id.vpath()),
-            VirtualRoot::Package(spec) => Err(FileError::Other(Some(
-                format!("packages are not supported yet: {spec}").into(),
-            ))),
+            VirtualRoot::Package(spec) => {
+                if let Some(root) = self.packages.iter().find_map(|p| p.obtain(spec)) {
+                    return root.load(id.vpath());
+                }
+                let mut missing = self.missing.lock().unwrap();
+                if !missing.contains(spec) {
+                    missing.push(spec.clone());
+                }
+                Err(FileError::Package(PackageError::NotFound(spec.clone())))
+            }
         }
     }
 }
@@ -139,6 +155,8 @@ struct Diagnostic {
 pub struct CompileOutput {
     pdf: Option<Vec<u8>>,
     diagnostics: CString,
+    /// JSON array of package specs ("@preview/name:1.0.0") to download.
+    missing_packages: CString,
     elapsed_ms: f64,
 }
 
@@ -176,6 +194,7 @@ impl BridgeWorld {
         let start = Instant::now();
         self.main_source.get_mut().unwrap().replace(text);
         self.files.reset();
+        self.files.loader().missing.lock().unwrap().clear();
         self.time.reset();
 
         let Warned { output, warnings } = typst::compile::<PagedDocument>(self);
@@ -196,9 +215,11 @@ impl BridgeWorld {
         comemo::evict(10);
 
         let json = serde_json::to_string(&diags).unwrap_or_else(|_| "[]".into());
+        let missing: Vec<String> = self.files.loader().missing.lock().unwrap().iter().map(|s| s.to_string()).collect();
         let output = CompileOutput {
             pdf,
             diagnostics: CString::new(json).unwrap_or_default(),
+            missing_packages: CString::new(serde_json::to_string(&missing).unwrap_or_else(|_| "[]".into())).unwrap_or_default(),
             elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
         };
         (output, document)
@@ -242,7 +263,7 @@ pub unsafe extern "C" fn typst_bridge_new(root: *const c_char, main_path: *const
         let world = BridgeWorld {
             library: LazyHash::new(Library::default()),
             fonts,
-            files: FileStore::new(ProjectFiles { root: FsRoot::new(root) }),
+            files: FileStore::new(ProjectFiles { root: FsRoot::new(root), packages: Vec::new(), missing: Mutex::new(Vec::new()) }),
             main,
             main_source: Mutex::new(Source::new(main, initial)),
             time: Time::system(),
@@ -274,7 +295,7 @@ pub unsafe extern "C" fn typst_bridge_compile(compiler: *mut Compiler, text: *co
     });
     let output = output.unwrap_or_else(|_| {
         let json = r#"[{"severity":"error","message":"internal compiler error","hints":[],"file":null,"line":null,"column":null,"utf16_start":null,"utf16_end":null}]"#;
-        CompileOutput { pdf: None, diagnostics: CString::new(json).unwrap(), elapsed_ms: 0.0 }
+        CompileOutput { pdf: None, diagnostics: CString::new(json).unwrap(), missing_packages: CString::new("[]").unwrap(), elapsed_ms: 0.0 }
     });
     Box::into_raw(Box::new(output))
 }
@@ -493,6 +514,63 @@ fn glyph_in_frame(
             }
             _ => {}
         }
+    }
+}
+
+// ------------------------------------------------------------------ packages
+
+/// Sets the package folders: a JSON array of absolute paths, in order of
+/// priority. Downloaded packages are installed in the first one.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_set_package_dirs(compiler: *mut Compiler, dirs_json: *const c_char) {
+    let Some(compiler) = (unsafe { compiler.as_mut() }) else { return };
+    let dirs: Vec<String> = unsafe { str_arg(dirs_json) }
+        .and_then(|json| serde_json::from_str(json).ok())
+        .unwrap_or_default();
+    compiler.world.files.loader_mut().packages = dirs.into_iter().map(FsPackages::new).collect();
+}
+
+/// Packages the last compile asked for that are not on disk: JSON array of
+/// specs like "@preview/cetz:0.3.4". Valid until the output is freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_output_missing_packages(output: *const CompileOutput) -> *const c_char {
+    unsafe { output.as_ref() }.map_or(std::ptr::null(), |o| o.missing_packages.as_ptr())
+}
+
+/// Installs a package from its .tar.gz archive (as served by Typst Universe)
+/// into the first package folder. Returns NULL on success, otherwise an
+/// error message to free with typst_bridge_string_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_install_package(
+    compiler: *const Compiler,
+    spec: *const c_char,
+    archive: *const u8,
+    len: usize,
+) -> *mut c_char {
+    let fail = |message: String| CString::new(message).unwrap_or_default().into_raw();
+    let Some(compiler) = (unsafe { compiler.as_ref() }) else { return fail("no compiler".into()) };
+    let Some(spec) = unsafe { str_arg(spec) }.and_then(|s| s.parse::<PackageSpec>().ok()) else {
+        return fail("invalid package name".into());
+    };
+    if archive.is_null() {
+        return fail("empty package archive".into());
+    }
+    let data = unsafe { std::slice::from_raw_parts(archive, len) };
+    let Some(target) = compiler.world.files.loader().packages.first() else {
+        return fail("no folder for packages".into());
+    };
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        target.store(&spec, |dir| {
+            let decoder = flate2::read::GzDecoder::new(data);
+            tar::Archive::new(decoder)
+                .unpack(dir)
+                .map_err(|err| PackageError::MalformedArchive(Some(err.to_string().into())))
+        })
+    }));
+    match result {
+        Ok(Ok(())) => std::ptr::null_mut(),
+        Ok(Err(err)) => fail(err.to_string()),
+        Err(_) => fail("internal error while installing the package".into()),
     }
 }
 

@@ -26,3 +26,14 @@ void typst_bridge_string_free(char *s);
 int64_t typst_bridge_jump_from_click(const TypstCompiler *compiler, size_t page, double x, double y);
 // JSON array [page, x, y, ...]. Free with typst_bridge_string_free.
 char *typst_bridge_jump_from_cursor(const TypstCompiler *compiler, size_t utf16_offset);
+
+// Packages. The bridge never uses the network: the app downloads missing
+// packages and installs them. Folders: JSON array of absolute paths, in order
+// of priority; downloaded packages go into the first one.
+void typst_bridge_set_package_dirs(TypstCompiler *compiler, const char *dirs_json);
+// JSON array of specs ("@preview/name:1.0.0") the last compile could not find.
+const char *typst_bridge_output_missing_packages(const TypstCompileOutput *output);
+// Installs a .tar.gz package archive. NULL on success, otherwise an error to
+// free with typst_bridge_string_free.
+char *typst_bridge_install_package(const TypstCompiler *compiler, const char *spec, const uint8_t *archive, size_t len);
+

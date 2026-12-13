@@ -34,6 +34,8 @@ struct TypstResult {
     let pdf: Data?
     let diagnostics: [TypstDiagnostic]
     let elapsedMs: Double
+    /// Packages the document imports that are not on disk yet ("@preview/name:1.0.0").
+    var missingPackages: [String] = []
 }
 
 /// Typst compiler bundled with the app (Rust library in TypstBridge).
@@ -45,9 +47,27 @@ final class TypstEngine: @unchecked Sendable {
     private let handle: OpaquePointer
     private let queue = DispatchQueue(label: "postilla.typst", qos: .userInitiated)
 
-    init?(root: URL, main: URL) {
+    init?(root: URL, main: URL, packageFolders: [URL] = TypstPackages.searchFolders) {
         guard let handle = typst_bridge_new(root.path, main.path) else { return nil }
         self.handle = handle
+        let paths = packageFolders.map(\.path)
+        if let json = try? JSONEncoder().encode(paths), let string = String(data: json, encoding: .utf8) {
+            typst_bridge_set_package_dirs(handle, string)
+        }
+    }
+
+    /// Installs a downloaded package archive. Returns an error message, or nil.
+    func install(package spec: String, archive: Data) async -> String? {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                let error = archive.withUnsafeBytes { bytes in
+                    typst_bridge_install_package(self.handle, spec, bytes.bindMemory(to: UInt8.self).baseAddress, bytes.count)
+                }
+                guard let error else { return continuation.resume(returning: nil) }
+                defer { typst_bridge_string_free(error) }
+                continuation.resume(returning: String(cString: error))
+            }
+        }
     }
 
     deinit {
@@ -108,6 +128,11 @@ final class TypstEngine: @unchecked Sendable {
             let data = Data(String(cString: json).utf8)
             diagnostics = (try? JSONDecoder().decode([TypstDiagnostic].self, from: data)) ?? []
         }
-        return TypstResult(pdf: pdf, diagnostics: diagnostics, elapsedMs: typst_bridge_output_elapsed_ms(output))
+        var missing: [String] = []
+        if let json = typst_bridge_output_missing_packages(output) {
+            missing = (try? JSONDecoder().decode([String].self, from: Data(String(cString: json).utf8))) ?? []
+        }
+        return TypstResult(pdf: pdf, diagnostics: diagnostics, elapsedMs: typst_bridge_output_elapsed_ms(output),
+                           missingPackages: missing)
     }
 }

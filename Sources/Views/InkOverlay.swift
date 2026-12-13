@@ -184,8 +184,13 @@ final class InkImageAnnotation: PDFAnnotation {
         guard !rect.isEmpty else { return nil }
         let annotation = InkImageAnnotation(bounds: InkLayout.fromTopDown(rect, on: page), forType: .stamp, withProperties: nil)
         #if os(macOS)
-        let image = drawing.image(from: rect, scale: 3)
-        annotation.image = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        // Always the light look: the page is white even in dark mode, and
+        // PencilKit would otherwise turn black ink white.
+        var image: NSImage?
+        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+            image = drawing.image(from: rect, scale: 3)
+        }
+        annotation.image = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
         #else
         annotation.image = drawing.image(from: rect, scale: 3).cgImage
         #endif

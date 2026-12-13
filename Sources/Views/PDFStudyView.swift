@@ -189,6 +189,8 @@ struct PDFStudyView: PlatformViewRepresentable {
     let onInkChanged: (Int, PKDrawing) -> Void
     /// The Apple Pencil eraser touched an annotation.
     var onErase: (String) -> Void = { _ in }
+    /// Pen, marker or eraser for writing with the mouse (Mac).
+    var inkTool = InkTool()
     /// ⌘-click on the PDF: page and top-down point, to show in the source.
     var onJumpToSource: (Int, CGPoint) -> Void = { _, _ in }
 
@@ -222,6 +224,11 @@ struct PDFStudyView: PlatformViewRepresentable {
         view.backgroundColor = .underPageBackgroundColor
         view.pageBreakMargins = NSEdgeInsets(top: 14, left: 0, bottom: 14, right: 0)
         view.pageShadowsEnabled = true
+        let ink = context.coordinator.macInk
+        ink.frame = view.bounds
+        ink.autoresizingMask = [.width, .height]
+        ink.pdfView = view
+        view.addSubview(ink)
         let click = NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         click.delaysPrimaryMouseButtonEvents = false
         view.addGestureRecognizer(click)
@@ -245,6 +252,19 @@ struct PDFStudyView: PlatformViewRepresentable {
         coordinator.drawOverlays(in: view)
         #if os(macOS)
         coordinator.observeScrolling(in: view)
+        coordinator.macInk.isEnabled = drawingEnabled
+        coordinator.macInk.tool = inkTool
+        coordinator.macInk.onStroke = { [weak coordinator] page, stroke in coordinator?.add(stroke, onPage: page) }
+        coordinator.macInk.onErase = { [weak coordinator] page, point in coordinator?.eraseInk(onPage: page, at: point) }
+        #if DEBUG
+        if drawingEnabled, !coordinator.didDemoScribble, view.document != nil,
+           let circle = UserDefaults.standard.string(forKey: "demoMouseInk") {
+            coordinator.didDemoScribble = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak coordinator] in
+                coordinator?.macInk.demoScribble(circle: circle, mark: UserDefaults.standard.string(forKey: "demoMouseMark") ?? circle)
+            }
+        }
+        #endif
         #endif
         #if os(iOS)
         coordinator.inkOverlay.onChange = onInkChanged
@@ -264,6 +284,29 @@ struct PDFStudyView: PlatformViewRepresentable {
         private var drawnSignature: Int?
         #if os(iOS)
         let inkOverlay = InkOverlayController()
+        #else
+        let macInk = MacInkInputView()
+        #if DEBUG
+        var didDemoScribble = false
+        #endif
+
+        /// A stroke drawn with the mouse joins the page's handwriting.
+        func add(_ stroke: PKStroke, onPage page: Int) {
+            var drawing = InkLayout.pageDrawing(page: page, ink: parent.ink, placements: parent.inkPlacements)
+            drawing.strokes.append(stroke)
+            parent.onInkChanged(page, drawing)
+        }
+
+        /// The eraser removes the strokes it touches, and highlights too.
+        func eraseInk(onPage page: Int, at point: CGPoint) {
+            var drawing = InkLayout.pageDrawing(page: page, ink: parent.ink, placements: parent.inkPlacements)
+            let hit = InkLayout.strokes(of: drawing, hitAt: point)
+            if !hit.isEmpty {
+                drawing.strokes = drawing.strokes.enumerated().filter { !hit.contains($0.offset) }.map(\.element)
+                parent.onInkChanged(page, drawing)
+            }
+            erase(onPage: page, at: point)
+        }
         #endif
 
         init(_ parent: PDFStudyView) { self.parent = parent }

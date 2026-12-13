@@ -11,6 +11,26 @@
         }
       }
     },
+    "%@ doesn’t exist on Typst Universe. Check the name and version.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non esiste su Typst Universe. Controlla nome e versione."
+          }
+        }
+      }
+    },
+    "%@ isn’t on Typst Universe. Put it in the Typst packages folder to use it.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ non è su Typst Universe. Per usarlo, mettilo nella cartella dei pacchetti di Typst."
+          }
+        }
+      }
+    },
     "%lld errors": {
       "localizations": {
         "it": {
@@ -161,6 +181,16 @@
         }
       }
     },
+    "Black": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nero"
+          }
+        }
+      }
+    },
     "Blue": {
       "localizations": {
         "it": {
@@ -281,6 +311,26 @@
         }
       }
     },
+    "Couldn’t download %@ (error %lld).": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile scaricare %1$@ (errore %2$lld)."
+          }
+        }
+      }
+    },
+    "Couldn’t download %@: %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile scaricare %1$@: %2$@"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "it": {
@@ -321,6 +371,26 @@
         }
       }
     },
+    "Downloading %@…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download di %@…"
+          }
+        }
+      }
+    },
+    "Downloading packages…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download dei pacchetti…"
+          }
+        }
+      }
+    },
     "Edit note": {
       "localizations": {
         "it": {
@@ -347,6 +417,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Modificato"
+          }
+        }
+      }
+    },
+    "Eraser": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gomma"
+          }
+        }
+      }
+    },
+    "Erases handwriting and highlights": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella scrittura a mano ed evidenziazioni"
           }
         }
       }
@@ -487,6 +577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annota i tuoi documenti Typst come su carta. Modificali come codice."
+          }
+        }
+      }
+    },
+    "Marker": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenziatore"
           }
         }
       }
@@ -681,6 +781,16 @@
         }
       }
     },
+    "Pen": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penna"
+          }
+        }
+      }
+    },
     "Pink": {
       "localizations": {
         "it": {
@@ -707,6 +817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Risultato precedente"
+          }
+        }
+      }
+    },
+    "Red": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosso"
           }
         }
       }
@@ -971,6 +1091,16 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprova"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "it": {
@@ -1017,6 +1147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrivi a mano con Apple Pencil"
+          }
+        }
+      }
+    },
+    "Write by hand with the mouse or trackpad": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi a mano con il mouse o il trackpad"
           }
         }
       }

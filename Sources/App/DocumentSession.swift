@@ -24,6 +24,12 @@ final class DocumentSession: ObservableObject, Identifiable {
     /// The file changed outside the app while there were unsaved changes.
     @Published private(set) var externalConflict = false
     @Published private(set) var loadError: String?
+    /// Typst packages being downloaded right now ("@preview/name:1.0.0").
+    @Published private(set) var downloadingPackages: [String] = []
+    /// Why the last package download failed, if it did.
+    @Published private(set) var packageError: String?
+    /// Packages not retried on every keystroke after a failure.
+    private var failedPackages: Set<String> = []
 
     @Published private(set) var annotations: [StudyAnnotation] = []
     @Published private(set) var resolutions: [String: AnchorResolution] = [:]
@@ -152,10 +158,68 @@ final class DocumentSession: ObservableObject, Identifiable {
             #endif
         }
         isCompiling = false
+        if !result.missingPackages.isEmpty {
+            fetchPackages(result.missingPackages)
+        }
         if pendingCompile {
             pendingCompile = false
             compileNow()
         }
+    }
+
+    // MARK: - Packages
+
+    /// Downloads and installs the packages the document imports, then compiles
+    /// again (which may ask for the packages those packages import).
+    private func fetchPackages(_ specs: [String]) {
+        let todo = specs.filter { !failedPackages.contains($0) && !downloadingPackages.contains($0) }
+        guard !todo.isEmpty, let engine else { return }
+        downloadingPackages += todo
+        Task {
+            var installed = false
+            await withTaskGroup(of: (String, Error?).self) { group in
+                for spec in todo {
+                    group.addTask {
+                        do {
+                            guard let parsed = TypstPackages.Spec(spec) else {
+                                throw TypstPackages.DownloadError.notFound(spec)
+                            }
+                            let archive = try await TypstPackages.download(parsed)
+                            if let message = await engine.install(package: spec, archive: archive) {
+                                throw InstallError(message: message)
+                            }
+                            return (spec, nil)
+                        } catch {
+                            return (spec, error)
+                        }
+                    }
+                }
+                for await (spec, error) in group {
+                    if let error {
+                        failedPackages.insert(spec)
+                        packageError = error is TypstPackages.DownloadError
+                            ? error.localizedDescription
+                            : String(localized: "Couldn’t download \(spec): \(error.localizedDescription)")
+                    } else {
+                        installed = true
+                    }
+                }
+            }
+            downloadingPackages.removeAll { todo.contains($0) }
+            if installed { compileNow() }
+        }
+    }
+
+    private struct InstallError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// Tries the packages that failed to download again.
+    func retryPackages() {
+        failedPackages.removeAll()
+        packageError = nil
+        compileNow()
     }
 
     // MARK: - Saving and external changes
@@ -327,6 +391,25 @@ final class DocumentSession: ObservableObject, Identifiable {
         persistAnnotations()
     }
 
+    /// Like `registerUndo`, for handwriting written with the mouse on Mac.
+    private func registerInkUndo() {
+        guard let undoManager else { return }
+        let snapshot = ink
+        undoManager.registerUndo(withTarget: self) { session in
+            MainActor.assumeIsolated { session.restoreInk(snapshot) }
+        }
+        undoManager.setActionName(String(localized: "Handwriting"))
+    }
+
+    private func restoreInk(_ snapshot: [InkAnnotation]) {
+        registerInkUndo()
+        ink = snapshot
+        if let pdf {
+            inkPlacements = InkLayout.placements(for: snapshot, in: pdf, texts: pageTexts)
+        }
+        persistAnnotations()
+    }
+
     private func observeUndoManager() {
         undoObservers.forEach(NotificationCenter.default.removeObserver)
         undoObservers = []
@@ -347,8 +430,10 @@ final class DocumentSession: ObservableObject, Identifiable {
     /// Replaces a page's handwriting with the page's current drawing
     /// (strokes in PDF points, y pointing down). Each group of nearby strokes
     /// is attached to the closest line of text.
-    func setInk(page index: Int, drawing: PKDrawing) {
+    func setInk(page index: Int, drawing: PKDrawing, undoable: Bool = false) {
         guard let pdf, let page = pdf.page(at: index), pageTexts.indices.contains(index) else { return }
+        // On iPad PencilKit has its own undo; on Mac the session keeps it.
+        if undoable { registerInkUndo() }
         let lines = lineCache[index] ?? InkLayout.lines(of: page, text: pageTexts[index])
         lineCache[index] = lines
 

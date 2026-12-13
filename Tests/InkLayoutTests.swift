@@ -40,4 +40,26 @@ final class InkLayoutTests: XCTestCase {
         let nearest = InkLayout.nearestLine(to: CGPoint(x: 420, y: 106), in: lines)
         XCTAssertEqual(nearest?.range, 0..<10)
     }
+
+    func testEraserHitsOnlyTheStrokesItTouches() {
+        let drawing = PKDrawing(strokes: [
+            penStroke([CGPoint(x: 10, y: 10), CGPoint(x: 60, y: 10)]),
+            penStroke([CGPoint(x: 10, y: 40), CGPoint(x: 60, y: 40)]),
+        ])
+        XCTAssertEqual(InkLayout.strokes(of: drawing, hitAt: CGPoint(x: 35, y: 12)), [0])
+        XCTAssertEqual(InkLayout.strokes(of: drawing, hitAt: CGPoint(x: 35, y: 25)), [])
+        XCTAssertEqual(InkLayout.strokes(of: drawing, hitAt: CGPoint(x: 62, y: 41)), [1])
+    }
+
+    func testMouseStrokesUseTheChosenTool() throws {
+        var tool = InkTool()
+        tool.kind = .marker
+        tool.markerColor = .green
+        let stroke = try XCTUnwrap(tool.stroke(through: [CGPoint(x: 0, y: 0), CGPoint(x: 20, y: 0)]))
+        XCTAssertEqual(stroke.ink.inkType, .marker)
+        XCTAssertNotNil(tool.stroke(through: [CGPoint(x: 5, y: 5)]), "a click leaves a dot")
+        tool.kind = .eraser
+        XCTAssertNil(tool.stroke(through: [CGPoint(x: 0, y: 0), CGPoint(x: 9, y: 9)]))
+    }
 }
+

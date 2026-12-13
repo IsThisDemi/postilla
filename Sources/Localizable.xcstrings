@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ (annotated)": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (annotato)"
+          }
+        }
+      }
+    },
     "%lld handwritten marks": {
       "localizations": {
         "it": {
@@ -17,6 +27,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld non trovano più la loro riga e sono rimaste dov'erano"
+          }
+        }
+      }
+    },
+    "%lld of %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld di %2$lld"
           }
         }
       }
@@ -161,6 +181,26 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella"
+          }
+        }
+      }
+    },
+    "Close search": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi la ricerca"
+          }
+        }
+      }
+    },
     "Compiling…": {
       "localizations": {
         "it": {
@@ -231,6 +271,26 @@
         }
       }
     },
+    "Export Annotated PDF…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta PDF annotato…"
+          }
+        }
+      }
+    },
+    "Filter annotations": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filtra le annotazioni"
+          }
+        }
+      }
+    },
     "Fix the errors to see the PDF.": {
       "localizations": {
         "it": {
@@ -291,12 +351,32 @@
         }
       }
     },
+    "More": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altro"
+          }
+        }
+      }
+    },
     "New Note": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Nuova nota"
+          }
+        }
+      }
+    },
+    "Next match": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risultato successivo"
           }
         }
       }
@@ -331,12 +411,32 @@
         }
       }
     },
+    "No annotations match “%@”.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna annotazione contiene “%@”."
+          }
+        }
+      }
+    },
     "No permission to open this folder.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Non ho il permesso di aprire questa cartella."
+          }
+        }
+      }
+    },
+    "No results": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun risultato"
           }
         }
       }
@@ -431,6 +531,16 @@
         }
       }
     },
+    "Previous match": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risultato precedente"
+          }
+        }
+      }
+    },
     "Redo": {
       "localizations": {
         "it": {
@@ -481,6 +591,26 @@
         }
       }
     },
+    "Search": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca"
+          }
+        }
+      }
+    },
+    "Search in document": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nel documento"
+          }
+        }
+      }
+    },
     "Select a .typ file in the sidebar.": {
       "localizations": {
         "it": {
@@ -511,12 +641,42 @@
         }
       }
     },
+    "Show Cursor in PDF": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra il cursore nel PDF"
+          }
+        }
+      }
+    },
+    "Show Selection in Source": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la selezione nel sorgente"
+          }
+        }
+      }
+    },
     "Show annotations": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostra le annotazioni"
+          }
+        }
+      }
+    },
+    "Show in Source": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nel sorgente"
           }
         }
       }

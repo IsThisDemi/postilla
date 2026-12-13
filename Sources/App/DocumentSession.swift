@@ -289,6 +289,19 @@ final class DocumentSession: ObservableObject, Identifiable {
         persistAnnotations()
     }
 
+    // MARK: - Jumps between PDF and source
+
+    /// Source position (UTF-16 offset) of the text at `point` (from the page's
+    /// top-left corner, in points) on page `page`.
+    func sourceOffset(page: Int, point: CGPoint) async -> Int? {
+        await engine?.sourceOffset(page: page, point: point)
+    }
+
+    /// Where the source text at `offset` appears in the PDF.
+    func pdfPositions(sourceOffset offset: Int) async -> [(page: Int, point: CGPoint)] {
+        await engine?.pdfPositions(sourceOffset: offset) ?? []
+    }
+
     // MARK: - Undo
 
     /// Records the current annotations so the next change can be undone.

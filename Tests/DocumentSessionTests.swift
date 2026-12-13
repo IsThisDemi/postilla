@@ -176,5 +176,45 @@ final class DocumentSessionTests: XCTestCase {
         await endOfEvent()
         XCTAssertEqual(undo.undoActionName, "Add Note", "typing a note is undone by the text field, not here")
     }
+
+    // MARK: - Export
+
+    func testExportedPDFContainsHighlightsNotesAndHandwriting() async throws {
+        let (_, session) = try await openSession()
+        session.annotate(selection: try selection("Neither test alone is safe.", in: session), kind: .highlight, color: .yellow)
+        session.annotate(selection: try selection("It needs a good starting point.", in: session),
+                         kind: .note, color: .green, body: "Start with bisection")
+        // A red scribble in the empty top-left corner of page 1.
+        session.setInk(page: 0, drawing: PKDrawing(strokes: [penStroke([CGPoint(x: 20, y: 20), CGPoint(x: 50, y: 24)], width: 6)]))
+        let original = try XCTUnwrap(session.pdf)
+
+        let data = try XCTUnwrap(AnnotatedPDF.make(from: original, annotations: session.annotations, resolutions: session.resolutions,
+                                                   ink: session.ink, placements: session.inkPlacements))
+        let exported = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertEqual(exported.pageCount, original.pageCount)
+        XCTAssertTrue(exported.string?.contains("Stopping criteria") ?? false, "text is still selectable")
+
+        let all = (0..<exported.pageCount).flatMap { exported.page(at: $0)?.annotations ?? [] }
+        XCTAssertFalse(all.contains { $0.userName?.hasPrefix("postilla:") == true }, "no app-only overlays")
+        XCTAssertGreaterThanOrEqual(all.filter { $0.type == "Highlight" }.count, 2)
+        XCTAssertEqual(all.filter { $0.type == "Text" }.map(\.contents), ["Start with bisection"])
+
+        // The scribble is drawn on page 1.
+        let page = try XCTUnwrap(exported.page(at: 0))
+        let box = page.bounds(for: .mediaBox)
+        let width = Int(box.width), height = Int(box.height)
+        let context = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(.white)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        page.draw(with: .mediaBox, to: context)
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        // Bitmap rows start at the top; sample along the stroke.
+        let reddish = (25...45).filter { x in
+            let y = 22, i = (y * width + x) * 4
+            return pixels[i] > 150 && pixels[i + 1] < 120 && pixels[i + 2] < 120
+        }
+        XCTAssertFalse(reddish.isEmpty, "handwriting not drawn")
+    }
 }
 

@@ -4,9 +4,15 @@ import SwiftUI
 struct AnnotationsPanel: View {
     @ObservedObject var session: DocumentSession
     @ObservedObject var pdf: PDFController
+    @State private var filter = ""
 
     private var sorted: [StudyAnnotation] {
-        session.annotations.sorted {
+        let query = filter.trimmingCharacters(in: .whitespaces)
+        return session.annotations.filter {
+            query.isEmpty || session.displayText(for: $0).localizedStandardContains(query)
+                || $0.body.localizedStandardContains(query)
+        }
+        .sorted {
             let a = session.resolutions[$0.id], b = session.resolutions[$1.id]
             let pa = a.map { $0.page >= 0 ? $0.page : Int.max } ?? Int.max
             let pb = b.map { $0.page >= 0 ? $0.page : Int.max } ?? Int.max
@@ -25,6 +31,24 @@ struct AnnotationsPanel: View {
                 )
             } else {
                 List(selection: $session.selectedAnnotationID) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        TextField("Filter annotations", text: $filter)
+                            .textFieldStyle(.plain)
+                            .autocorrectionDisabled()
+                        if !filter.isEmpty {
+                            Button { filter = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(String(localized: "Clear"))
+                        }
+                    }
+                    .selectionDisabled()
+                    if sorted.isEmpty && !filter.isEmpty {
+                        Text("No annotations match “\(filter)”.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .selectionDisabled()
+                    }
                     ForEach(sorted) { annotation in
                         AnnotationRow(
                             annotation: annotation,

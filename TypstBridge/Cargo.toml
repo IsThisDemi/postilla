@@ -15,6 +15,7 @@ typst-layout = "=0.15.1"
 comemo = "*"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+typst-ide = "=0.15.1"
 
 [profile.release]
 opt-level = 3

@@ -42,8 +42,17 @@ Postilla tells you, so nothing silently ends up in the wrong place.
   right on the page. Circle a formula, underline a definition, draw an arrow in
   the margin: each mark attaches to its line of text and follows it.
 - 🖍️ **Highlights and notes.** Select text, tap one of five colors, or add a
-  typed note. The annotations panel lists everything in page order, so you can
-  jump straight to any of them.
+  typed note. Tap a highlight to recolor it, add a note or delete it right
+  where it is, or rub it out with the Pencil eraser. Changed your mind? Undo
+  and redo work for every change. The annotations panel lists everything in
+  page order and can be filtered.
+- 🔍 **Find anything.** Search the whole document, with every match
+  highlighted and a quick jump to the next one.
+- ↔️ **From the page to the source and back.** ⌘-click a word in the PDF to
+  land on it in the editor, or show the line under the cursor in the PDF.
+- 📤 **Take your notes with you.** Export an annotated PDF: highlights and
+  notes become standard PDF annotations that open in Preview or Acrobat, and
+  your handwriting is drawn onto the pages.
 - 🔁 **Edits that don't break anything.** Change the source in Postilla or in
   VS Code. The preview updates within a second, and every annotation is found
   again in the new layout.
@@ -70,6 +79,10 @@ Postilla tells you, so nothing silently ends up in the wrong place.
   <tr>
     <td width="50%"><img src="docs/split.jpg" alt="Split view with editor and live preview"><br><sub><b>Edit and preview side by side.</b> The preview updates as you type.</sub></td>
     <td width="50%"><img src="docs/dark.jpg" alt="Dark mode editor with an error underlined"><br><sub><b>Errors where they are.</b> Underlined in the source, while the last good preview stays visible.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/menu.jpg" alt="Quick menu above a highlight"><br><sub><b>Change it in place.</b> Tap a highlight to recolor it, open its note, find it in the source or delete it.</sub></td>
+    <td width="50%"><img src="docs/jump.jpg" alt="Jumping between the PDF and the source"><br><sub><b>Page to source and back.</b> The word you clicked is selected in the editor, and its line flashes in the PDF.</sub></td>
   </tr>
 </table>
 
@@ -128,7 +141,8 @@ written to `build/Postilla.ipa`.
 ### Tests
 
 The test suite covers the anchoring engine, the annotation files, handwriting
-layout, the bundled compiler and syntax highlighting. It also includes
+layout, the bundled compiler, syntax highlighting, jumps between PDF and source,
+undo and the annotated PDF export. It also includes
 end-to-end checks that compile a real document, annotate it, edit the source and
 verify that every annotation follows its text. The tests run on the Mac without
 opening the app:

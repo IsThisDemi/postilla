@@ -19,3 +19,10 @@ void typst_bridge_output_free(TypstCompileOutput *output);
 // positions. Free with typst_bridge_string_free.
 char *typst_bridge_highlight(const char *text);
 void typst_bridge_string_free(char *s);
+
+// Jumps between PDF and source, using the last document compiled without errors.
+// Page from 0, coordinates in points from the page's top-left corner,
+// offsets in UTF-16 units of the main file.
+int64_t typst_bridge_jump_from_click(const TypstCompiler *compiler, size_t page, double x, double y);
+// JSON array [page, x, y, ...]. Free with typst_bridge_string_free.
+char *typst_bridge_jump_from_cursor(const TypstCompiler *compiler, size_t utf16_offset);

@@ -3,7 +3,15 @@ import SwiftUI
 /// Request to select a spot in the source (for example an error).
 struct EditorJump: Equatable {
     let range: NSRange
+    /// Give the editor the focus (on iPad this brings up the keyboard).
+    var focus = true
     let token = UUID()
+}
+
+/// Where the cursor is in the editor. A plain object, not observed:
+/// moving the cursor must not redraw the screen.
+final class EditorCursor {
+    var range = NSRange(location: 0, length: 0)
 }
 
 /// Typst source editor: monospaced font, syntax highlighting,
@@ -12,9 +20,10 @@ struct SourceEditor: View {
     @Binding var text: String
     var jump: EditorJump?
     var issues: [EditorIssue] = []
+    var cursor: EditorCursor?
 
     var body: some View {
-        PlatformTextView(text: $text, jump: jump, issues: issues)
+        PlatformTextView(text: $text, jump: jump, issues: issues, cursor: cursor)
     }
 }
 
@@ -56,6 +65,7 @@ private struct PlatformTextView: NSViewRepresentable {
     @Binding var text: String
     var jump: EditorJump?
     var issues: [EditorIssue]
+    var cursor: EditorCursor?
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -88,6 +98,7 @@ private struct PlatformTextView: NSViewRepresentable {
             context.coordinator.highlighter.invalidate()
         }
         context.coordinator.issues = issues
+        context.coordinator.cursor = cursor
         context.coordinator.highlight()
         if let jump, jump != context.coordinator.lastJump {
             context.coordinator.lastJump = jump
@@ -105,6 +116,7 @@ private struct PlatformTextView: NSViewRepresentable {
         var text: Binding<String>
         var lastJump: EditorJump?
         var issues: [EditorIssue] = []
+        var cursor: EditorCursor?
         weak var view: NSTextView?
         let highlighter = EditorHighlighter()
         init(text: Binding<String>) { self.text = text }
@@ -112,6 +124,11 @@ private struct PlatformTextView: NSViewRepresentable {
         func highlight(delay: Duration = .milliseconds(60)) {
             guard let view, let storage = view.textStorage else { return }
             highlighter.refresh(storage, issues: issues, font: PlatformFont.editorFont(size: 13), delay: delay)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let view = notification.object as? NSTextView else { return }
+            cursor?.range = view.selectedRange()
         }
 
         func textDidChange(_ notification: Notification) {
@@ -126,6 +143,7 @@ private struct PlatformTextView: UIViewRepresentable {
     @Binding var text: String
     var jump: EditorJump?
     var issues: [EditorIssue]
+    var cursor: EditorCursor?
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -157,14 +175,24 @@ private struct PlatformTextView: UIViewRepresentable {
             context.coordinator.highlighter.invalidate()
         }
         context.coordinator.issues = issues
+        context.coordinator.cursor = cursor
         context.coordinator.highlight()
         if let jump, jump != context.coordinator.lastJump {
             context.coordinator.lastJump = jump
             let length = (view.text as NSString).length
             let range = NSRange(location: min(jump.range.location, length), length: min(jump.range.length, max(0, length - jump.range.location)))
-            view.becomeFirstResponder()
             view.selectedRange = range
             view.scrollRangeToVisible(range)
+            if jump.focus {
+                view.becomeFirstResponder()
+            } else {
+                // No keyboard: mark the spot for a moment instead.
+                let storage = view.textStorage
+                storage.addAttribute(.backgroundColor, value: UIColor.systemBlue.withAlphaComponent(0.25), range: range)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                    if range.upperBound <= storage.length { storage.removeAttribute(.backgroundColor, range: range) }
+                }
+            }
         }
     }
 
@@ -173,6 +201,7 @@ private struct PlatformTextView: UIViewRepresentable {
         var text: Binding<String>
         var lastJump: EditorJump?
         var issues: [EditorIssue] = []
+        var cursor: EditorCursor?
         weak var view: UITextView?
         let highlighter = EditorHighlighter()
         init(text: Binding<String>) { self.text = text }
@@ -180,6 +209,10 @@ private struct PlatformTextView: UIViewRepresentable {
         func highlight(delay: Duration = .milliseconds(60)) {
             guard let view else { return }
             highlighter.refresh(view.textStorage, issues: issues, font: PlatformFont.editorFont(size: 14), delay: delay)
+        }
+
+        func textViewDidChangeSelection(_ view: UITextView) {
+            cursor?.range = view.selectedRange
         }
 
         func textViewDidChange(_ view: UITextView) {

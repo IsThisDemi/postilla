@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import TypstBridge
 
@@ -57,6 +58,36 @@ final class TypstEngine: @unchecked Sendable {
         await withCheckedContinuation { continuation in
             queue.async {
                 continuation.resume(returning: self.compileNow(text))
+            }
+        }
+    }
+
+    /// Position in the source (UTF-16 offset) of the text at `point` on page
+    /// `page` of the last successful compile. `point` is in points from the
+    /// page's top-left corner.
+    func sourceOffset(page: Int, point: CGPoint) async -> Int? {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                let offset = typst_bridge_jump_from_click(self.handle, page, point.x, point.y)
+                continuation.resume(returning: offset >= 0 ? Int(offset) : nil)
+            }
+        }
+    }
+
+    /// Where the source text at `offset` (UTF-16) appears in the PDF:
+    /// page and point from the page's top-left corner.
+    func pdfPositions(sourceOffset offset: Int) async -> [(page: Int, point: CGPoint)] {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                guard let json = typst_bridge_jump_from_cursor(self.handle, max(0, offset)) else {
+                    return continuation.resume(returning: [])
+                }
+                defer { typst_bridge_string_free(json) }
+                let flat = (try? JSONDecoder().decode([Double].self, from: Data(String(cString: json).utf8))) ?? []
+                let positions = stride(from: 0, to: flat.count - 2, by: 3).map {
+                    (page: Int(flat[$0]), point: CGPoint(x: flat[$0 + 1], y: flat[$0 + 2]))
+                }
+                continuation.resume(returning: positions)
             }
         }
     }

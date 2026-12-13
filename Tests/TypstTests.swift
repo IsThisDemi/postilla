@@ -65,4 +65,51 @@ final class TypstTests: XCTestCase {
         let heading = spans.first { $0.category == .heading }
         XCTAssertEqual(heading.map { (source as NSString).substring(with: $0.range) }, "= Heading")
     }
+
+    // MARK: - Jumps between PDF and source
+
+    func testJumpsFromSourceToPDFAndBack() async throws {
+        let source = "= Title\n\nA first paragraph.\n\nThe second paragraph mentions bisection twice: bisection."
+        let project = try TemporaryProject(source: "")
+        let engine = try XCTUnwrap(TypstEngine(root: project.root, main: project.document))
+        let result = await engine.compile(source)
+        let pdf = try XCTUnwrap(result.pdf.flatMap(PDFDocument.init(data:)))
+
+        let offset = (source as NSString).range(of: "bisection").location
+        let positions = await engine.pdfPositions(sourceOffset: offset + 2)
+        let target = try XCTUnwrap(positions.first)
+        XCTAssertEqual(target.page, 0)
+
+        // The point is on the word as PDFKit sees it (top-down page coordinates, baseline).
+        let page = try XCTUnwrap(pdf.page(at: 0))
+        let word = try XCTUnwrap(pdf.findString("bisection", withOptions: []).first)
+        let wordRect = InkLayout.toTopDown(word.bounds(for: page), on: page)
+        XCTAssertTrue(wordRect.insetBy(dx: -1, dy: -1).contains(CGPoint(x: target.point.x + 1, y: target.point.y - 2)),
+                      "\(target.point) not in \(wordRect)")
+
+        // Clicking the middle of the second "bisection" lands in the second one.
+        let second = try XCTUnwrap(pdf.findString("bisection", withOptions: []).last)
+        let secondRect = InkLayout.toTopDown(second.bounds(for: page), on: page)
+        let clicked = await engine.sourceOffset(page: 0, point: CGPoint(x: secondRect.midX, y: secondRect.midY))
+        let back = try XCTUnwrap(clicked)
+        let secondOffset = (source as NSString).range(of: "bisection", options: .backwards).location
+        XCTAssertTrue((secondOffset...secondOffset + 9).contains(back), "offset \(back)")
+    }
+
+    func testNoJumpsBeforeTheFirstSuccessfulCompile() async throws {
+        let project = try TemporaryProject(source: "")
+        let engine = try XCTUnwrap(TypstEngine(root: project.root, main: project.document))
+        _ = await engine.compile("#let x = ")
+        let positions = await engine.pdfPositions(sourceOffset: 0)
+        let offset = await engine.sourceOffset(page: 0, point: CGPoint(x: 100, y: 100))
+        XCTAssertTrue(positions.isEmpty)
+        XCTAssertNil(offset)
+    }
+
+    func testWordAroundAJumpIsSelected() {
+        let text = "Newton's méthode, step 2"
+        XCTAssertEqual((text as NSString).substring(with: DocumentView.wordRange(at: 12, in: text)), "méthode")
+        XCTAssertEqual(DocumentView.wordRange(at: 99, in: text).location, (text as NSString).length - 1)
+    }
 }
+

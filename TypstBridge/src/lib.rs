@@ -23,6 +23,9 @@ use typst::{Library, LibraryExt, World, WorldExt};
 use typst_kit::datetime::Time;
 use typst_kit::files::{FileLoader, FileStore, FsRoot};
 use typst_kit::fonts::FontStore;
+use typst::introspection::PagedPosition;
+use typst::layout::{Abs, Point};
+use typst_ide::{IdeWorld, Jump};
 use typst_layout::PagedDocument;
 
 // ------------------------------------------------------------------ world
@@ -88,6 +91,12 @@ impl World for BridgeWorld {
 
     fn today(&self, offset: Option<Duration>) -> Option<Datetime> {
         self.time.today(offset)
+    }
+}
+
+impl IdeWorld for BridgeWorld {
+    fn upcast(&self) -> &dyn World {
+        self
     }
 }
 
@@ -163,7 +172,7 @@ fn convert(world: &BridgeWorld, diag: &SourceDiagnostic) -> Diagnostic {
 }
 
 impl BridgeWorld {
-    fn compile(&mut self, text: &str) -> CompileOutput {
+    fn compile(&mut self, text: &str) -> (CompileOutput, Option<PagedDocument>) {
         let start = Instant::now();
         self.main_source.get_mut().unwrap().replace(text);
         self.files.reset();
@@ -171,27 +180,28 @@ impl BridgeWorld {
 
         let Warned { output, warnings } = typst::compile::<PagedDocument>(self);
         let mut diags: Vec<Diagnostic> = warnings.iter().map(|d| convert(self, d)).collect();
-        let pdf = match output {
+        let (pdf, document) = match output {
             Ok(document) => match typst_pdf::pdf(&document, &Default::default()) {
-                Ok(bytes) => Some(bytes),
+                Ok(bytes) => (Some(bytes), Some(document)),
                 Err(errors) => {
                     diags.extend(errors.iter().map(|d| convert(self, d)));
-                    None
+                    (None, None)
                 }
             },
             Err(errors) => {
                 diags.extend(errors.iter().map(|d| convert(self, d)));
-                None
+                (None, None)
             }
         };
         comemo::evict(10);
 
         let json = serde_json::to_string(&diags).unwrap_or_else(|_| "[]".into());
-        CompileOutput {
+        let output = CompileOutput {
             pdf,
             diagnostics: CString::new(json).unwrap_or_default(),
             elapsed_ms: start.elapsed().as_secs_f64() * 1000.0,
-        }
+        };
+        (output, document)
     }
 }
 
@@ -199,6 +209,8 @@ impl BridgeWorld {
 
 pub struct Compiler {
     world: BridgeWorld,
+    /// Last document compiled without errors, for jumping between PDF and source.
+    document: Option<PagedDocument>,
 }
 
 unsafe fn str_arg<'a>(ptr: *const c_char) -> Option<&'a str> {
@@ -235,7 +247,7 @@ pub unsafe extern "C" fn typst_bridge_new(root: *const c_char, main_path: *const
             main_source: Mutex::new(Source::new(main, initial)),
             time: Time::system(),
         };
-        Some(Box::into_raw(Box::new(Compiler { world })))
+        Some(Box::into_raw(Box::new(Compiler { world, document: None })))
     });
     result.ok().flatten().unwrap_or(std::ptr::null_mut())
 }
@@ -253,7 +265,14 @@ pub unsafe extern "C" fn typst_bridge_free(compiler: *mut Compiler) {
 pub unsafe extern "C" fn typst_bridge_compile(compiler: *mut Compiler, text: *const c_char) -> *mut CompileOutput {
     let Some(compiler) = (unsafe { compiler.as_mut() }) else { return std::ptr::null_mut() };
     let text = unsafe { str_arg(text) }.unwrap_or("");
-    let output = catch_unwind(AssertUnwindSafe(|| compiler.world.compile(text))).unwrap_or_else(|_| {
+    let result = catch_unwind(AssertUnwindSafe(|| compiler.world.compile(text)));
+    let output = result.map(|(output, document)| {
+        if document.is_some() {
+            compiler.document = document;
+        }
+        output
+    });
+    let output = output.unwrap_or_else(|_| {
         let json = r#"[{"severity":"error","message":"internal compiler error","hints":[],"file":null,"line":null,"column":null,"utf16_start":null,"utf16_end":null}]"#;
         CompileOutput { pdf: None, diagnostics: CString::new(json).unwrap(), elapsed_ms: 0.0 }
     });
@@ -362,3 +381,118 @@ fn highlight_json(text: &str) -> String {
 }
 
 use typst::syntax::Tag;
+
+// ------------------------------------------------------------------ jumps
+
+/// Position in the main file (UTF-16 offset) of the text at point (x, y) of
+/// page `page` (from 0; points from the page's top-left corner).
+/// Returns -1 if there is no text there or it comes from another file.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_jump_from_click(compiler: *const Compiler, page: usize, x: f64, y: f64) -> i64 {
+    let Some(compiler) = (unsafe { compiler.as_ref() }) else { return -1 };
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let world = &compiler.world;
+        let document = compiler.document.as_ref()?;
+        let position = PagedPosition {
+            page: std::num::NonZeroUsize::new(page + 1)?,
+            point: Point::new(Abs::pt(x), Abs::pt(y)),
+        };
+        let Jump::File(id, offset) = typst_ide::jump_from_click(world, document, &position)? else {
+            return None;
+        };
+        if id != world.main {
+            return None;
+        }
+        let source = world.source(id).ok()?;
+        source.lines().byte_to_utf16(offset)
+    }));
+    result.ok().flatten().map_or(-1, |o| o as i64)
+}
+
+/// Where the text at `utf16_offset` of the main file appears in the PDF:
+/// JSON array [page, x, y, ...] (page from 0, points from the top-left corner).
+/// Free with typst_bridge_string_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_jump_from_cursor(compiler: *const Compiler, utf16_offset: usize) -> *mut c_char {
+    let positions = unsafe { compiler.as_ref() }.and_then(|compiler| {
+        catch_unwind(AssertUnwindSafe(|| {
+            let document = compiler.document.as_ref()?;
+            let source = compiler.world.main_source.lock().ok()?.clone();
+            let cursor = source.lines().utf16_to_byte(utf16_offset)?;
+            let mut flat: Vec<f64> = Vec::new();
+            // Prefer the exact glyph under the cursor; typst-ide only finds
+            // the start of the whole text run.
+            if let Some((page, point)) = find_glyph(document, &source, cursor) {
+                flat.extend([page as f64, point.x.to_pt(), point.y.to_pt()]);
+            }
+            flat.extend(
+                typst_ide::jump_from_cursor(document, &source, cursor)
+                    .iter()
+                    .flat_map(|p| [(p.page.get() - 1) as f64, p.point.x.to_pt(), p.point.y.to_pt()]),
+            );
+            Some(flat)
+        }))
+        .ok()
+        .flatten()
+    });
+    let json = serde_json::to_string(&positions.unwrap_or_default()).unwrap_or_else(|_| "[]".into());
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// Page and position of the glyph produced by the source text at byte `cursor`.
+fn find_glyph(document: &PagedDocument, source: &Source, cursor: usize) -> Option<(usize, Point)> {
+    use typst::syntax::{LinkedNode, Side, SyntaxKind};
+    let root = LinkedNode::new(source.root());
+    let is_text = |n: &LinkedNode| matches!(n.kind(), SyntaxKind::Text | SyntaxKind::MathText);
+    let node = root
+        .leaf_at(cursor, Side::Before)
+        .filter(is_text)
+        .or_else(|| root.leaf_at(cursor, Side::After).filter(is_text))?;
+    let within = cursor.saturating_sub(node.offset());
+    let span = node.span();
+    document.pages().iter().enumerate().find_map(|(i, page)| {
+        let mut best: Option<(u16, Point)> = None;
+        glyph_in_frame(&page.frame, span, within, Point::zero(), &mut best);
+        best.map(|(_, point)| (i, point))
+    })
+}
+
+fn glyph_in_frame(
+    frame: &typst::layout::Frame,
+    span: typst::syntax::Span,
+    within: usize,
+    origin: Point,
+    best: &mut Option<(u16, Point)>,
+) {
+    use typst::layout::FrameItem;
+    for &(pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                // Positions inside the group, mapped to the page.
+                let mut inner = None;
+                glyph_in_frame(&group.frame, span, within, Point::zero(), &mut inner);
+                if let Some((offset, point)) = inner
+                    && best.is_none_or(|(b, _)| offset > b)
+                {
+                    let point = origin + pos + point.transform(group.transform);
+                    *best = Some((offset, point));
+                }
+            }
+            FrameItem::Text(text) => {
+                let mut x = pos.x;
+                for glyph in &text.glyphs {
+                    let (glyph_span, offset) = glyph.span;
+                    if glyph_span == span
+                        && (offset as usize) <= within
+                        && best.is_none_or(|(b, _)| offset >= b)
+                    {
+                        *best = Some((offset, origin + Point::new(x, pos.y)));
+                    }
+                    x += glyph.x_advance.at(text.size);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+

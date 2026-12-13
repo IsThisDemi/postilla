@@ -59,6 +59,99 @@ final class PDFController: ObservableObject {
         selection = nil
     }
 
+    // MARK: Search
+
+    @Published private(set) var searchResults: [PDFSelection] = []
+    @Published private(set) var searchIndex = 0
+    private var searchQuery = ""
+    private var flashed: PDFSelection?
+
+    /// Finds `text` in the whole document and highlights every match.
+    func search(_ text: String, scroll: Bool = true) {
+        searchQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let document = view?.document, !searchQuery.isEmpty else {
+            searchResults = []
+            showSearchResults(scroll: false)
+            return
+        }
+        searchResults = document.findString(searchQuery, withOptions: [.caseInsensitive, .diacriticInsensitive])
+        if searchIndex >= searchResults.count || scroll { searchIndex = 0 }
+        showSearchResults(scroll: scroll)
+    }
+
+    func showNextResult(_ step: Int = 1) {
+        guard !searchResults.isEmpty else { return }
+        searchIndex = (searchIndex + step + searchResults.count) % searchResults.count
+        showSearchResults(scroll: true)
+    }
+
+    func endSearch() {
+        searchQuery = ""
+        searchResults = []
+        showSearchResults(scroll: false)
+    }
+
+    private func showSearchResults(scroll: Bool) {
+        guard let view else { return }
+        var marks: [PDFSelection] = []
+        for (i, result) in searchResults.enumerated() {
+            guard let copy = result.copy() as? PDFSelection else { continue }
+            copy.color = i == searchIndex ? PlatformColor.systemOrange.withAlphaComponent(0.6)
+                                          : PlatformColor.systemYellow.withAlphaComponent(0.35)
+            marks.append(copy)
+        }
+        if let flashed { marks.append(flashed) }
+        view.highlightedSelections = marks.isEmpty ? nil : marks
+        if scroll, searchResults.indices.contains(searchIndex) {
+            view.go(to: searchResults[searchIndex])
+        }
+    }
+
+    /// The PDF was recompiled: the old matches belong to the old document.
+    fileprivate func documentReplaced() {
+        flashed = nil
+        if !searchQuery.isEmpty { search(searchQuery, scroll: false) }
+    }
+
+    // MARK: Jumps
+
+    /// Briefly highlights the line at `point` (top-down page coordinates) and scrolls to it.
+    func flash(page index: Int, point: CGPoint) {
+        guard let view, let page = view.document?.page(at: index) else { return }
+        let box = page.bounds(for: .mediaBox)
+        let pdfPoint = CGPoint(x: point.x + box.minX, y: box.maxY - point.y)
+        guard let line = page.selectionForLine(at: pdfPoint), !(line.string ?? "").isEmpty else {
+            view.go(to: PDFDestination(page: page, at: pdfPoint))
+            return
+        }
+        line.color = PlatformColor.systemBlue.withAlphaComponent(0.3)
+        flashed = line
+        view.go(to: line)
+        showSearchResults(scroll: false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self, weak line] in
+            guard let self, self.flashed === line else { return }
+            self.flashed = nil
+            self.showSearchResults(scroll: false)
+        }
+    }
+
+    /// Page and top-down point of the start of `selection`, for jumping to the source.
+    func startPoint(of selection: PDFSelection) -> (page: Int, point: CGPoint)? {
+        guard let document = view?.document, let page = selection.pages.first,
+              let first = selection.selectionsByLine().first?.bounds(for: page) ?? Optional(selection.bounds(for: page)),
+              !first.isEmpty
+        else { return nil }
+        let box = page.bounds(for: .mediaBox)
+        let point = CGPoint(x: first.minX + min(2, first.width / 2) - box.minX, y: box.maxY - first.midY)
+        return (document.index(for: page), point)
+    }
+
+    /// Start of annotation `id`, as resolved on `page`.
+    func startPoint(page index: Int, range: NSRange?) -> (page: Int, point: CGPoint)? {
+        guard let range, let selection = view?.document?.page(at: index)?.selection(for: range) else { return nil }
+        return startPoint(of: selection)
+    }
+
     func reveal(page index: Int, range: NSRange?) {
         guard let view, let page = view.document?.page(at: index) else { return }
         if let range, let selection = page.selection(for: range) {
@@ -96,6 +189,8 @@ struct PDFStudyView: PlatformViewRepresentable {
     let onInkChanged: (Int, PKDrawing) -> Void
     /// The Apple Pencil eraser touched an annotation.
     var onErase: (String) -> Void = { _ in }
+    /// ⌘-click on the PDF: page and top-down point, to show in the source.
+    var onJumpToSource: (Int, CGPoint) -> Void = { _, _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -175,6 +270,7 @@ struct PDFStudyView: PlatformViewRepresentable {
             view.document = document
             drawnSignature = nil
             parent.controller.menu = nil
+            parent.controller.documentReplaced()
             guard hadDocument, document != nil, let offset else { return }
             // The pages have the same size: restoring scale and scroll
             // position leaves the reader exactly where they were.
@@ -306,13 +402,25 @@ struct PDFStudyView: PlatformViewRepresentable {
 
         #if os(iOS)
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            if gesture.modifierFlags.contains(.command) { return jumpToSource(at: gesture.location(in: gesture.view)) }
             hit(at: gesture.location(in: gesture.view))
         }
         #else
         @objc func tapped(_ gesture: NSClickGestureRecognizer) {
+            if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
+                return jumpToSource(at: gesture.location(in: gesture.view))
+            }
             hit(at: gesture.location(in: gesture.view))
         }
         #endif
+
+        /// ⌘-click (⌘-tap with a keyboard on iPad) shows that spot in the source.
+        private func jumpToSource(at point: CGPoint) {
+            guard let view, let page = view.page(for: point, nearest: false), let document = view.document else { return }
+            let p = view.convert(point, to: page)
+            let box = page.bounds(for: .mediaBox)
+            parent.onJumpToSource(document.index(for: page), CGPoint(x: p.x - box.minX, y: box.maxY - p.y))
+        }
 
         private func hit(at point: CGPoint) {
             guard let view, let page = view.page(for: point, nearest: false) else {

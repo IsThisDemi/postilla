@@ -1,0 +1,21 @@
+// C interface of the Typst compiler bundled in the app (see src/lib.rs).
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct Compiler TypstCompiler;
+typedef struct CompileOutput TypstCompileOutput;
+
+TypstCompiler *typst_bridge_new(const char *root, const char *main_path);
+void typst_bridge_free(TypstCompiler *compiler);
+
+TypstCompileOutput *typst_bridge_compile(TypstCompiler *compiler, const char *text);
+const uint8_t *typst_bridge_output_pdf(const TypstCompileOutput *output, size_t *len);
+const char *typst_bridge_output_diagnostics(const TypstCompileOutput *output);
+double typst_bridge_output_elapsed_ms(const TypstCompileOutput *output);
+void typst_bridge_output_free(TypstCompileOutput *output);
+
+// Syntax highlighting: JSON array [start, end, category, ...] in UTF-16
+// positions. Free with typst_bridge_string_free.
+char *typst_bridge_highlight(const char *text);
+void typst_bridge_string_free(char *s);

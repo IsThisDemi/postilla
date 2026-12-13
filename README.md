@@ -1,0 +1,155 @@
+<p align="center">
+  <img src="Sources/Assets.xcassets/AppIcon.appiconset/icon-mac-256@2x.png" width="148" alt="Postilla icon">
+</p>
+
+<h1 align="center">Postilla</h1>
+
+<p align="center">
+  <b>Mark up your Typst documents like paper. Edit them like code.</b><br>
+  Highlights, notes and Apple Pencil handwriting that stay in place when you edit the text.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/IsThisDemi/postilla?label=download&color=1e4e79" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/iPadOS-17%2B-1e4e79" alt="iPadOS 17+">
+  <img src="https://img.shields.io/badge/macOS-14%2B-1e4e79" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Typst-0.15.1-239dad" alt="Typst 0.15.1">
+</p>
+
+<p align="center">
+  <img src="docs/hero.jpg" width="760" alt="Postilla on iPad: a Typst document with highlights, notes and handwriting">
+</p>
+
+---
+
+## Fix a typo without losing your notes
+
+You write your notes in Typst. You study them on an iPad, highlighting and
+scribbling in the margins. Then you spot a mistake, fix it in the source and
+compile again. In a regular PDF app, every highlight now sits on the wrong
+words, or you have to redo them all.
+
+**Postilla attaches your marks to the text, not to the page.** Rewrite a
+sentence, add a paragraph, move a whole section: your highlights, notes and
+handwriting move with the text they belong to. If a piece of text is deleted,
+Postilla tells you, so nothing silently ends up in the wrong place.
+
+*Postilla* is Italian for a note written in the margin of a book.
+
+## Features
+
+- ✍️ **Apple Pencil, for real.** Pen, pencil, highlighter, eraser and lasso,
+  right on the page. Circle a formula, underline a definition, draw an arrow in
+  the margin: each mark attaches to its line of text and follows it.
+- 🖍️ **Highlights and notes.** Select text, tap one of five colors, or add a
+  typed note. The annotations panel lists everything in page order, so you can
+  jump straight to any of them.
+- 🔁 **Edits that don't break anything.** Change the source in Postilla or in
+  VS Code. The preview updates within a second, and every annotation is found
+  again in the new layout.
+- ⚡ **Typst built in.** The full Typst compiler runs inside the app, with no
+  internet connection and nothing else to install. After an edit, the preview
+  recompiles in a few milliseconds.
+- 🎨 **A real editor.** Typst syntax coloring, with errors and warnings
+  underlined at the exact spot. Tap an error to jump to it. While you fix it,
+  the last good preview stays on screen.
+- 🖥️ **iPad and Mac.** One app for both, with study, split and source views,
+  plus light and dark appearance.
+- 🔒 **Your files stay yours.** No account, no cloud, no tracking.
+  - Your `.typ` files are never modified.
+  - Annotations are saved in a small `<name>.postilla.json` file next to each
+    document, which you can sync or back up however you like.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/edited.jpg" alt="Annotations re-attached after the text was edited"><br><sub><b>Edit freely.</b> A sentence was rewritten and a paragraph added in VS Code, and the highlights followed the text.</sub></td>
+    <td width="50%"><img src="docs/pencil.jpg" alt="Apple Pencil tools on a Typst document"><br><sub><b>Write by hand.</b> The Apple Pencil tools, right on top of the compiled document.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/split.jpg" alt="Split view with editor and live preview"><br><sub><b>Edit and preview side by side.</b> The preview updates as you type.</sub></td>
+    <td width="50%"><img src="docs/dark.jpg" alt="Dark mode editor with an error underlined"><br><sub><b>Errors where they are.</b> Underlined in the source, while the last good preview stays visible.</sub></td>
+  </tr>
+</table>
+
+## Install
+
+Grab the latest build from the [Releases](../../releases/latest) page.
+
+**iPad (iPadOS 17 or later):** `Postilla.ipa`
+
+1. Install [AltStore](https://altstore.io).
+2. Open `Postilla.ipa` with AltStore. It signs the app with your free Apple ID.
+3. The app uses one of the 3 free app slots and must be refreshed every 7 days.
+
+**Mac (Apple Silicon, macOS 14 or later):** `Postilla-mac.zip`
+
+1. Unzip the file and move Postilla to Applications.
+2. The app isn't notarized, so the first time you open it, right-click it and
+   choose **Open**. You can also run
+   `xattr -dr com.apple.quarantine /Applications/Postilla.app`.
+
+Postilla is available in English and Italian and follows your device language.
+
+## How it works
+
+- **Text anchors.** Each annotation remembers the text it covers plus the text
+  just before and after it, never a position on the page.
+- **Matching after a compile.** Postilla first looks for an exact match of that
+  text in the new PDF. If the passage was reworded, it falls back to a fuzzy
+  match, using the surrounding text to find where the annotation belongs.
+  The code is in [`AnchorEngine.swift`](Sources/Annotations/AnchorEngine.swift).
+- **Handwriting.** Strokes are grouped into words and marks. Each group is
+  stored relative to its nearest text line, and that line is anchored the same
+  way as a highlight.
+- **The compiler.** Typst is compiled to a static library
+  ([`TypstBridge/`](TypstBridge)) with a small C interface. It keeps an
+  incremental cache between compiles, which is why the preview updates so
+  quickly.
+
+## Build from source
+
+You need Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Rust.
+
+```sh
+brew install rustup xcodegen
+rustup default stable
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+
+./TypstBridge/build-xcframework.sh   # builds the Typst library (~3 min the first time)
+xcodegen generate                     # creates Postilla.xcodeproj
+open Postilla.xcodeproj                # run PostillaIOS or PostillaMac
+```
+
+To build the unsigned `.ipa` for AltStore, run `./make-ipa.sh`. The file is
+written to `build/Postilla.ipa`.
+
+### Tests
+
+The test suite covers the anchoring engine, the annotation files, handwriting
+layout, the bundled compiler and syntax highlighting. It also includes
+end-to-end checks that compile a real document, annotate it, edit the source and
+verify that every annotation follows its text. The tests run on the Mac without
+opening the app:
+
+```sh
+xcodebuild test -project Postilla.xcodeproj -scheme PostillaTests -destination 'platform=macOS'
+```
+
+## Roadmap
+
+- Support for Typst `@preview` packages
+- Handwriting editing on Mac
+- Opening files stored only in iCloud Drive
+
+## Project layout
+
+| Path | What's inside |
+| --- | --- |
+| `Sources/` | The SwiftUI app, shared by iPad and Mac |
+| `Tests/` | Unit and end-to-end tests |
+| `TypstBridge/` | The Typst compiler as a Rust library with a C interface |
+| `spike/` | A Python prototype of the anchoring engine, with a sample document (`python spike/demo.py`) |
+| `make-icon.py` | Draws the app icon |
+| `docs/` | Images used in this README |

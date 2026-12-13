@@ -75,4 +75,17 @@ final class AnchorEngineTests: XCTestCase {
         XCTAssertEqual(r.status, .exact)
         XCTAssertEqual(r.pageRange, second)
     }
+
+    func testChangingCaseKeepsTheWholeWord() throws {
+        // "Many equations" becomes "In practice, many equations": the
+        // highlight must cover "many equations", not "any equations".
+        let opening = "Many equations can be rewritten as a fixed-point problem and solved by iteration."
+        let strings = ["Fixed-point iteration, a short introduction for the exam. \(opening) \(key)"]
+        let a = try anchor(for: "Many equations", of: strings)
+        let edited = ["Fixed-point iteration, a short introduction for the exam. In practice, many equations can be rewritten as a fixed-point problem and solved by iteration. \(key)"]
+        let r = AnchorEngine.resolve(a, in: pageTexts(edited))
+        XCTAssertEqual(r.status, .fuzzy)
+        XCTAssertEqual(resolvedText(r, in: edited), "many equations")
+    }
 }
+

@@ -129,8 +129,10 @@ enum AnchorEngine {
                 }
             }
             // Context found on one side only: try different lengths and keep
-            // the best match (the text may have grown).
-            if (best?.score ?? 0) >= 0.9 { continue }
+            // the best match (the text may have grown). Also when both sides
+            // matched, unless that was nearly perfect: words added just before
+            // the annotation should not end up inside it.
+            if (best?.score ?? 0) >= 0.97 { continue }
             let n = needle.count
             let lengths = Array(stride(from: max(1, n / 2), through: n * 3 / 2 + 10, by: max(1, n > 400 ? n / 40 : n / 120)))
             for s in starts {
@@ -220,9 +222,11 @@ enum AnchorEngine {
         return 0.5 * ratio + 0.5 * coverage
     }
 
-    /// Length of the longest common subsequence.
+    /// Length of the longest common subsequence. Upper and lower case count
+    /// as the same letter: "Many" that became "many" is still the same word.
     static func lcsLength(_ a: [UInt16], _ b: [UInt16]) -> Int {
         if a.isEmpty || b.isEmpty { return 0 }
+        let a = a.map(foldCase), b = b.map(foldCase)
         var prev = [Int32](repeating: 0, count: b.count + 1)
         var cur = prev
         for i in 1...a.count {
@@ -233,6 +237,15 @@ enum AnchorEngine {
             swap(&prev, &cur)
         }
         return Int(prev[b.count])
+    }
+
+    /// Lowercase for Latin (including accented letters), Greek and Cyrillic
+    /// capitals, which is what lecture notes contain. Other characters are unchanged.
+    @inline(__always) static func foldCase(_ u: UInt16) -> UInt16 {
+        switch u {
+        case 0x41...0x5A, 0xC0...0xD6, 0xD8...0xDE, 0x391...0x3A1, 0x3A3...0x3A9, 0x410...0x42F: u + 32
+        default: u
+        }
     }
 
     /// Promising windows: compares the segment's character histogram with

@@ -1,0 +1,83 @@
+name: Postilla
+
+options:
+  bundleIdPrefix: app.postilla
+  developmentLanguage: en
+  createIntermediateGroups: true
+  minimumXcodeGenVersion: "2.38"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+
+# Same sources (Sources/) for iPad and Mac. The Typst compiler is bundled
+# as a static library (Frameworks/TypstBridge.xcframework, see TypstBridge/).
+targets:
+  PostillaIOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources]
+    dependencies:
+      - framework: Frameworks/TypstBridge.xcframework
+        embed: false
+      - sdk: PDFKit.framework
+    settings:
+      PRODUCT_NAME: Postilla
+      PRODUCT_BUNDLE_IDENTIFIER: app.postilla.ios
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Postilla
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportsDocumentBrowser: NO
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      TARGETED_DEVICE_FAMILY: "2"   # iPad only
+      # The Typst library only has an arm64 simulator slice.
+      EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+
+  PostillaMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources: [Sources]
+    dependencies:
+      - framework: Frameworks/TypstBridge.xcframework
+        embed: false
+      - sdk: PDFKit.framework
+    settings:
+      PRODUCT_NAME: Postilla
+      PRODUCT_BUNDLE_IDENTIFIER: app.postilla.mac
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Postilla
+      INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
+
+  # Unit and end-to-end tests. They compile the app sources directly (no host
+  # app), so running them never opens a window.
+  PostillaTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: Tests
+      - path: Sources
+        excludes:
+          - App/PostillaApp.swift
+          - Assets.xcassets
+          - Localizable.xcstrings
+    dependencies:
+      - framework: Frameworks/TypstBridge.xcframework
+        embed: false
+      - sdk: PDFKit.framework
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.postilla.tests
+      GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  PostillaTests:
+    build:
+      targets:
+        PostillaTests: [test]
+    test:
+      targets: [PostillaTests]
+

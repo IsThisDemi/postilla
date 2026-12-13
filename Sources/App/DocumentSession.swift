@@ -1,0 +1,328 @@
+import Foundation
+import PDFKit
+import PencilKit
+import SwiftUI
+
+/// State of an open `.typ` document: text, compiled PDF, annotations.
+@MainActor
+final class DocumentSession: ObservableObject, Identifiable {
+    let url: URL
+    let root: URL
+    nonisolated var id: URL { url }
+    var title: String { url.deletingPathExtension().lastPathComponent }
+
+    /// Text in the editor (may contain changes not yet saved).
+    @Published var text: String {
+        didSet { if text != oldValue { textChanged() } }
+    }
+    @Published private(set) var pdf: PDFDocument?
+    @Published private(set) var pageTexts: [PageText] = []
+    @Published private(set) var diagnostics: [TypstDiagnostic] = []
+    @Published private(set) var lastCompileMs: Double = 0
+    @Published private(set) var isCompiling = false
+    @Published private(set) var hasUnsavedChanges = false
+    /// The file changed outside the app while there were unsaved changes.
+    @Published private(set) var externalConflict = false
+    @Published private(set) var loadError: String?
+
+    @Published private(set) var annotations: [StudyAnnotation] = []
+    @Published private(set) var resolutions: [String: AnchorResolution] = [:]
+    @Published var selectedAnnotationID: String?
+    @Published private(set) var ink: [InkAnnotation] = []
+    @Published private(set) var inkPlacements: [String: InkPlacement] = [:]
+
+    var errors: [TypstDiagnostic] { diagnostics.filter(\.isError) }
+
+    /// Errors and warnings about this file, to underline in the editor.
+    var editorIssues: [EditorIssue] {
+        let main = String(url.standardizedFileURL.path.dropFirst(root.standardizedFileURL.path.count))
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return diagnostics.compactMap { d in
+            guard let start = d.utf16Start, let end = d.utf16End, d.file == nil || d.file == main else { return nil }
+            return EditorIssue(range: NSRange(location: start, length: max(0, end - start)), isError: d.isError, message: d.message)
+        }
+    }
+
+    private let engine: TypstEngine?
+    private var compileTask: Task<Void, Never>?
+    private var saveTask: Task<Void, Never>?
+    private var watchTask: Task<Void, Never>?
+    private var savedText = ""
+    private var savedModificationDate: Date?
+    private var pendingCompile = false
+    private var lineCache: [Int: [InkLayout.Line]] = [:]
+
+    init(url: URL, root: URL) {
+        self.url = url
+        self.root = root
+        let initial = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        text = initial
+        savedText = initial
+        savedModificationDate = Self.modificationDate(of: url)
+        engine = TypstEngine(root: root, main: url)
+        if engine == nil { loadError = String(localized: "Couldn't set up the compiler for this file.") }
+        let stored = AnnotationFile.load(for: url)
+        annotations = stored.annotations
+        ink = stored.ink
+        compileNow()
+        startWatching()
+    }
+
+    deinit {
+        watchTask?.cancel()
+        compileTask?.cancel()
+        saveTask?.cancel()
+    }
+
+    // MARK: - Compilation
+
+    private func textChanged() {
+        hasUnsavedChanges = text != savedText
+        scheduleCompile(after: .milliseconds(250))
+        scheduleSave()
+    }
+
+    private func scheduleCompile(after delay: Duration) {
+        compileTask?.cancel()
+        compileTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.compileNow()
+        }
+    }
+
+    func compileNow() {
+        guard let engine else { return }
+        if isCompiling { pendingCompile = true; return }
+        isCompiling = true
+        let source = text
+        Task {
+            // Compile and extract the text off the main thread,
+            // so the UI stays smooth while typing.
+            let anchors = self.annotations.map { ($0.id, $0.anchor) }
+            let ink = self.ink
+            let (result, newPDF, texts, resolved, placed) = await Task.detached(priority: .userInitiated) {
+                let result = await engine.compile(source)
+                guard let data = result.pdf, let document = PDFDocument(data: data) else {
+                    return (result, PDFDocument?.none, [PageText](), [String: AnchorResolution](), [String: InkPlacement]())
+                }
+                let texts = document.pageTexts()
+                return (result, Optional(document), texts, Self.resolve(anchors, in: texts),
+                        InkLayout.placements(for: ink, in: document, texts: texts))
+            }.value
+            self.apply(result: result, pdf: newPDF, texts: texts, resolved: resolved, placed: placed)
+        }
+    }
+
+    private func apply(result: TypstResult, pdf newPDF: PDFDocument?, texts: [PageText],
+                       resolved: [String: AnchorResolution], placed: [String: InkPlacement]) {
+        diagnostics = result.diagnostics
+        lastCompileMs = result.elapsedMs
+        if let newPDF {
+            // With errors, the last valid version keeps being shown.
+            pdf = newPDF
+            pageTexts = texts
+            resolutions = resolved
+            lineCache = [:]
+            inkPlacements = placed
+            // Handwriting added while compiling: place it now.
+            let missing = ink.filter { inkPlacements[$0.id] == nil }
+            if !missing.isEmpty {
+                inkPlacements.merge(InkLayout.placements(for: missing, in: newPDF, texts: texts)) { $1 }
+            }
+            // Annotations created while compiling: resolve them now.
+            for a in annotations where resolutions[a.id] == nil {
+                resolutions[a.id] = AnchorEngine.resolve(a.anchor, in: pageTexts)
+            }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "selectFirstAnnotation"), selectedAnnotationID == nil {
+                selectedAnnotationID = annotations.first?.id
+            }
+            #endif
+        }
+        isCompiling = false
+        if pendingCompile {
+            pendingCompile = false
+            compileNow()
+        }
+    }
+
+    // MARK: - Saving and external changes
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
+    }
+
+    func save() {
+        guard text != savedText else { return }
+        do {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            savedText = text
+            savedModificationDate = Self.modificationDate(of: url)
+            hasUnsavedChanges = false
+            externalConflict = false
+        } catch {
+            loadError = String(localized: "Save failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// Checks every second whether the file was modified by another app
+    /// (for example VS Code) and, if so, reloads the text.
+    private func startWatching() {
+        watchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                self?.checkExternalChanges()
+            }
+        }
+    }
+
+    private func checkExternalChanges() {
+        guard let date = Self.modificationDate(of: url), date != savedModificationDate else { return }
+        guard let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
+        savedModificationDate = date
+        if disk == savedText { return }
+        if hasUnsavedChanges {
+            externalConflict = true
+        } else {
+            savedText = disk
+            text = disk
+            hasUnsavedChanges = false
+        }
+        // Included files or images may have changed too.
+        compileNow()
+    }
+
+    /// Discards the changes in the app and uses the version on disk.
+    func reloadFromDisk() {
+        guard let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
+        savedText = disk
+        text = disk
+        hasUnsavedChanges = false
+        externalConflict = false
+    }
+
+    /// Keeps the app's changes and overwrites the file.
+    func keepMine() {
+        externalConflict = false
+        savedText = ""
+        save()
+    }
+
+    private static func modificationDate(of url: URL) -> Date? {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    // MARK: - Annotations
+
+    nonisolated private static func resolve(_ anchors: [(String, TextAnchor)], in texts: [PageText]) -> [String: AnchorResolution] {
+        var out: [String: AnchorResolution] = [:]
+        for (id, anchor) in anchors {
+            out[id] = AnchorEngine.resolve(anchor, in: texts)
+        }
+        return out
+    }
+
+    /// Creates one annotation for each page the selection touches.
+    @discardableResult
+    func annotate(selection: PDFSelection, kind: AnnotationKind, color: HighlightColor, body: String = "") -> [StudyAnnotation] {
+        guard let pdf else { return [] }
+        var created: [StudyAnnotation] = []
+        for page in selection.pages {
+            let index = pdf.index(for: page)
+            guard pageTexts.indices.contains(index) else { continue }
+            let pageText = pageTexts[index]
+            let count = selection.numberOfTextRanges(on: page)
+            let ranges = (0..<count).map { selection.range(at: $0, on: page) }.filter { $0.location != NSNotFound && $0.length > 0 }
+            guard let lo = ranges.map(\.location).min(), let hi = ranges.map({ $0.location + $0.length }).max(),
+                  let normalized = pageText.normalizedRange(for: NSRange(location: lo, length: hi - lo))
+            else { continue }
+            let anchor = AnchorEngine.makeAnchor(page: pageText, range: normalized)
+            var annotation = StudyAnnotation(kind: kind, color: color, anchor: anchor, body: body)
+            annotation.resolvedPage = index
+            annotations.append(annotation)
+            created.append(annotation)
+            resolutions[annotation.id] = AnchorEngine.resolve(anchor, in: pageTexts)
+        }
+        persistAnnotations()
+        if let last = created.last { selectedAnnotationID = last.id }
+        return created
+    }
+
+    func update(_ annotation: StudyAnnotation) {
+        guard let i = annotations.firstIndex(where: { $0.id == annotation.id }) else { return }
+        annotations[i] = annotation
+        persistAnnotations()
+    }
+
+    func delete(_ id: String) {
+        annotations.removeAll { $0.id == id }
+        resolutions[id] = nil
+        if selectedAnnotationID == id { selectedAnnotationID = nil }
+        persistAnnotations()
+    }
+
+    // MARK: - Handwriting
+
+    /// Replaces a page's handwriting with the page's current drawing
+    /// (strokes in PDF points, y pointing down). Each group of nearby strokes
+    /// is attached to the closest line of text.
+    func setInk(page index: Int, drawing: PKDrawing) {
+        guard let pdf, let page = pdf.page(at: index), pageTexts.indices.contains(index) else { return }
+        let lines = lineCache[index] ?? InkLayout.lines(of: page, text: pageTexts[index])
+        lineCache[index] = lines
+
+        ink.removeAll { inkPlacements[$0.id]?.page == index }
+        for group in InkLayout.clusters(of: drawing.strokes) {
+            let bounds = group.reduce(CGRect.null) { $0.union($1.renderBounds) }
+            let center = CGPoint(x: bounds.midX, y: bounds.midY)
+            var anchor: TextAnchor?
+            var origin = CGPoint.zero
+            if let line = InkLayout.nearestLine(to: center, in: lines) {
+                anchor = AnchorEngine.makeAnchor(page: pageTexts[index], range: line.range)
+                origin = line.rect.origin
+            }
+            let relative = PKDrawing(strokes: group).transformed(using: CGAffineTransform(translationX: -origin.x, y: -origin.y))
+            let item = InkAnnotation(anchor: anchor, page: index, origin: origin, drawing: relative.dataRepresentation())
+            ink.append(item)
+            inkPlacements[item.id] = InkPlacement(page: index, origin: origin, attached: true)
+        }
+        persistAnnotations()
+    }
+
+    /// Handwriting whose reference line is no longer in the document.
+    var detachedInkCount: Int {
+        ink.filter { inkPlacements[$0.id]?.attached == false }.count
+    }
+
+    private func persistAnnotations() {
+        for i in annotations.indices {
+            if let r = resolutions[annotations[i].id], r.status != .notFound {
+                annotations[i].resolvedPage = r.page
+            }
+        }
+        do {
+            try AnnotationFile(annotations: annotations, ink: ink).save(for: url)
+        } catch {
+            loadError = String(localized: "Annotations not saved: \(error.localizedDescription)")
+        }
+    }
+
+    func annotation(id: String?) -> StudyAnnotation? {
+        annotations.first { $0.id == id }
+    }
+
+    /// Readable text of the annotation (from the current PDF, with spaces).
+    func displayText(for annotation: StudyAnnotation) -> String {
+        guard let r = resolutions[annotation.id], let range = r.pageRange,
+              let page = pdf?.page(at: r.page), let string = page.string as NSString?,
+              range.location + range.length <= string.length
+        else { return annotation.anchor.text }
+        return string.substring(with: range).replacingOccurrences(of: "\n", with: " ")
+    }
+}

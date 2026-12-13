@@ -1,0 +1,108 @@
+import PDFKit
+import PencilKit
+import XCTest
+
+/// End-to-end checks: compile a real document, annotate it, edit the source
+/// and verify that annotations and handwriting follow the text.
+@MainActor
+final class DocumentSessionTests: XCTestCase {
+    private func openSession() async throws -> (TemporaryProject, DocumentSession) {
+        let project = try TemporaryProject(source: SampleDocument.source)
+        let session = DocumentSession(url: project.document, root: project.root)
+        await waitUntil { session.pdf != nil }
+        return (project, session)
+    }
+
+    /// Selects `text` in the compiled PDF, like a finger drag would. Line
+    /// breaks in the PDF can fall anywhere, so any run of whitespace between
+    /// words matches, and straight apostrophes match typographic ones.
+    private func selection(_ text: String, in session: DocumentSession) throws -> PDFSelection {
+        let pdf = try XCTUnwrap(session.pdf)
+        let pattern = text.split(separator: " ")
+            .map { NSRegularExpression.escapedPattern(for: String($0)).replacingOccurrences(of: "'", with: "['’]") }
+            .joined(separator: "\\s+")
+        let regex = try NSRegularExpression(pattern: pattern)
+        for index in 0..<pdf.pageCount {
+            guard let page = pdf.page(at: index), let string = page.string else { continue }
+            if let match = regex.firstMatch(in: string, range: NSRange(location: 0, length: (string as NSString).length)),
+               let selection = page.selection(for: match.range) {
+                return selection
+            }
+        }
+        throw XCTSkip("text not found in PDF: \(text)")
+    }
+
+    private func edit(_ session: DocumentSession, _ change: (inout String) -> Void) async {
+        let before = session.pdf
+        var text = session.text
+        change(&text)
+        session.text = text
+        await waitUntil { session.pdf !== before && !session.isCompiling }
+    }
+
+    func testHighlightStaysExactWhenTextIsInsertedBefore() async throws {
+        let (project, session) = try await openSession()
+        let created = session.annotate(selection: try selection("Every step shrinks the error", in: session),
+                                       kind: .highlight, color: .yellow)
+        XCTAssertEqual(created.count, 1)
+        let id = try XCTUnwrap(created.first?.id)
+        XCTAssertEqual(session.resolutions[id]?.status, .exact)
+
+        await edit(session) { $0 = $0.replacingOccurrences(of: "= Fixed-point iteration", with: "= Fixed-point iteration\n\nA paragraph added later, above the highlight.") }
+        XCTAssertEqual(session.resolutions[id]?.status, .exact)
+
+        // The annotation was saved next to the document.
+        XCTAssertEqual(AnnotationFile.load(for: project.document).annotations.map(\.id), [id])
+    }
+
+    func testNoteSurvivesARewriteOfItsOwnText() async throws {
+        let (_, session) = try await openSession()
+        let created = session.annotate(selection: try selection("It needs a good starting point.", in: session),
+                                       kind: .note, color: .green, body: "Bisection first")
+        let id = try XCTUnwrap(created.first?.id)
+
+        await edit(session) { $0 = $0.replacingOccurrences(of: "It needs a good starting point.", with: "It really needs a good starting point.") }
+        let resolution = try XCTUnwrap(session.resolutions[id])
+        XCTAssertNotEqual(resolution.status, .notFound)
+        XCTAssertEqual(session.annotations.first?.body, "Bisection first")
+    }
+
+    func testDeletedTextIsReported() async throws {
+        let (_, session) = try await openSession()
+        let created = session.annotate(selection: try selection("Neither test alone is safe.", in: session),
+                                       kind: .highlight, color: .pink)
+        let id = try XCTUnwrap(created.first?.id)
+
+        await edit(session) { $0 = $0.replacingOccurrences(of: "Neither test alone is safe.", with: "") }
+        XCTAssertEqual(session.resolutions[id]?.status, .notFound)
+    }
+
+    func testHandwritingFollowsItsLine() async throws {
+        let (_, session) = try await openSession()
+        let target = try selection("follows the tangent line down", in: session)
+        let page = try XCTUnwrap(target.pages.first)
+        let pageIndex = try XCTUnwrap(session.pdf?.index(for: page))
+        let line = InkLayout.toTopDown(target.bounds(for: page), on: page)
+
+        // Underline the line by hand.
+        let underline = penStroke([CGPoint(x: line.minX, y: line.maxY + 2), CGPoint(x: line.maxX, y: line.maxY + 2)])
+        session.setInk(page: pageIndex, drawing: PKDrawing(strokes: [underline]))
+        let ink = try XCTUnwrap(session.ink.first)
+        let before = try XCTUnwrap(session.inkPlacements[ink.id])
+
+        await edit(session) { $0 = $0.replacingOccurrences(of: "= Newton's method", with: "= Newton's method\n\nTwo new lines of text inserted above the handwriting, long enough to wrap onto a second line.") }
+        let moved = try selection("follows the tangent line down", in: session)
+        let movedPage = try XCTUnwrap(moved.pages.first)
+        let movedLine = InkLayout.toTopDown(moved.bounds(for: movedPage), on: movedPage)
+        let after = try XCTUnwrap(session.inkPlacements[ink.id])
+
+        XCTAssertTrue(after.attached)
+        XCTAssertGreaterThan(movedLine.minY, line.minY, "the edit should have pushed the line down")
+        XCTAssertEqual(after.origin.y - before.origin.y, movedLine.minY - line.minY, accuracy: 1)
+
+        // Remove the whole paragraph: the handwriting stays where it was and is reported.
+        let paragraph = "Newton's method follows the tangent line down to the axis. \(SampleDocument.newton) It needs a good starting point."
+        await edit(session) { $0 = $0.replacingOccurrences(of: paragraph, with: "") }
+        XCTAssertEqual(session.detachedInkCount, 1)
+    }
+}

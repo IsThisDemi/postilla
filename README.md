@@ -151,6 +151,51 @@ Grab the latest build from the [Releases](../../releases/latest) page.
 
 Postilla is available in English and Italian and follows your device language.
 
+## FAQ
+
+### How do I keep my PDF annotations when I recompile a Typst document?
+Open the `.typ` file in Postilla instead of annotating the exported PDF.
+Every highlight, note and handwritten mark is anchored to the text it
+covers, not to a position on the page, so after you edit and recompile it
+is found again in the new layout. If the text it belonged to was deleted,
+Postilla tells you instead of leaving the mark in the wrong place.
+
+### Can I annotate Typst documents with the Apple Pencil on iPad?
+Yes. Pen, pencil, highlighter, eraser and lasso work right on the compiled
+pages, and every stroke follows its line of text when the document
+changes. On Mac you can write with the mouse or trackpad.
+
+### Is there a Typst editor for iPad?
+Yes. Postilla includes the full Typst compiler and an editor with syntax
+coloring and errors underlined where they are. Packages from Typst
+Universe are downloaded the first time and then work offline. Nothing else
+needs to be installed.
+
+### Can I keep editing in VS Code?
+Yes. Postilla never modifies your `.typ` files: change the source in
+VS Code or any other editor, and the preview and annotations in Postilla
+update within a second.
+
+### Can I export my highlights and notes to a normal PDF?
+Yes. The annotated PDF export turns highlights and notes into standard PDF
+annotations that open in Preview or Acrobat, with your handwriting drawn
+onto the pages.
+
+### Where are my annotations stored?
+In a small `<name>.postilla.json` file next to each document. Notebooks
+and review decks are plain files in the same folder. There's no account
+and no cloud, so you can sync or back them up however you like.
+
+### Can I study my notes with spaced repetition?
+Yes. In review mode you write questions with the points a complete answer
+must cover, answer from memory on a blank sheet, by hand or with the
+keyboard, and tick what you covered. Postilla schedules each question
+again after 1, 3, 7, 14 or 30 days.
+
+### Does it work with LaTeX?
+No, Postilla compiles Typst only. It also opens plain PDFs inside its
+handwritten notebooks, to write on their pages.
+
 ## How it works
 
 - **Text anchors.** Each annotation remembers the text it covers plus the text

@@ -19,6 +19,41 @@ final class InkCanvasView: PKCanvasView {
     }
 }
 
+/// Holds the canvas of a page. When the PDF is zoomed the page is enlarged
+/// like a picture; the canvas inside uses its own zoom instead, so PencilKit
+/// draws the strokes with all the pixels the screen shows.
+final class InkPageOverlay: UIView {
+    let canvas = InkCanvasView()
+    /// How much the page is enlarged on screen.
+    var zoom: CGFloat = 1 {
+        didSet { if abs(zoom - oldValue) > 0.01 { setNeedsLayout() } }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        addSubview(canvas)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let k = zoom
+        canvas.transform = .identity
+        canvas.minimumZoomScale = min(1, k)
+        canvas.maximumZoomScale = max(1, k)
+        canvas.bounds = CGRect(x: 0, y: 0, width: bounds.width * k, height: bounds.height * k)
+        canvas.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        canvas.zoomScale = k
+        canvas.contentOffset = .zero
+        // Pinching zooms the PDF, not the canvas.
+        canvas.pinchGestureRecognizer?.isEnabled = false
+        canvas.transform = CGAffineTransform(scaleX: 1 / k, y: 1 / k)
+    }
+}
+
 /// Puts a PencilKit canvas on every visible page of the PDF (through
 /// `PDFPageOverlayViewProvider`) and keeps it in sync with the saved handwriting.
 ///
@@ -33,7 +68,8 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
 
     private var ink: [InkAnnotation] = []
     private var placements: [String: InkPlacement] = [:]
-    private var canvases: [ObjectIdentifier: InkCanvasView] = [:]
+    private var overlays: [ObjectIdentifier: InkPageOverlay] = [:]
+    private var canvases: [InkCanvasView] { overlays.values.map(\.canvas) }
     private weak var pdfView: PDFView?
     private let toolPicker = PKToolPicker()
     private var applying = false
@@ -43,6 +79,9 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
     private var originatedHere: Set<Int> = []
 
     func update(view: PDFView, ink: [InkAnnotation], placements: [String: InkPlacement]) {
+        if pdfView !== view {
+            NotificationCenter.default.addObserver(self, selector: #selector(scaleChanged), name: .PDFViewScaleChanged, object: view)
+        }
         pdfView = view
         self.ink = ink
         self.placements = placements
@@ -53,7 +92,7 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
         let s = hasher.finalize()
         guard s != signature else { return }
         signature = s
-        for canvas in canvases.values {
+        for canvas in canvases {
             if originatedHere.remove(canvas.pageIndex) == nil { render(canvas) }
         }
         originatedHere.removeAll()
@@ -63,7 +102,10 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
         guard on != isDrawing else { return }
         isDrawing = on
         view.isInMarkupMode = on
-        for canvas in canvases.values { canvas.isUserInteractionEnabled = on }
+        for overlay in overlays.values {
+            overlay.isUserInteractionEnabled = on
+            overlay.canvas.isUserInteractionEnabled = on
+        }
         // A moment later: the SwiftUI toolbar redraws, and the canvas must
         // already be in the window to become first responder.
         DispatchQueue.main.async { [weak self, weak view] in
@@ -73,11 +115,35 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
     }
 
     private func updateToolPicker(in view: PDFView) {
-        let visible = canvases.values.filter { $0.window != nil }
-        let current = view.currentPage.flatMap { canvases[ObjectIdentifier($0)] } ?? visible.first
+        let visible = canvases.filter { $0.window != nil }
+        let current = view.currentPage.flatMap { overlays[ObjectIdentifier($0)]?.canvas } ?? visible.first
         guard let current else { return }
         toolPicker.setVisible(isDrawing, forFirstResponder: current)
         if isDrawing { current.becomeFirstResponder() } else { current.resignFirstResponder() }
+    }
+
+    // MARK: Sharpness
+
+    /// Zooming enlarges the canvases like pictures: once the zoom settles,
+    /// they are drawn again with as many pixels as the screen shows.
+    @objc private func scaleChanged() {
+        sharpenTask?.cancel()
+        sharpenTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            self?.overlays.values.forEach { self?.sharpen($0) }
+        }
+    }
+
+    private var sharpenTask: Task<Void, Never>?
+
+    private func sharpen(_ overlay: InkPageOverlay) {
+        guard overlay.window != nil, overlay.bounds.width > 0 else { return }
+        let zoom = overlay.convert(overlay.bounds, to: nil).width / overlay.bounds.width
+        // At most about 30 million pixels a page, to keep memory in check.
+        let scale = overlay.window?.screen.scale ?? 2
+        let limit = (30_000_000 / (overlay.bounds.width * overlay.bounds.height * scale * scale)).squareRoot()
+        overlay.zoom = max(1, min((zoom * 4).rounded(.up) / 4, limit))
     }
 
     // MARK: PDFPageOverlayViewProvider
@@ -85,8 +151,9 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
     func pdfView(_ view: PDFView, overlayViewFor page: PDFPage) -> UIView? {
         pdfView = view
         let key = ObjectIdentifier(page)
-        if let canvas = canvases[key] { return canvas }
-        let canvas = InkCanvasView()
+        if let overlay = overlays[key] { return overlay }
+        let overlay = InkPageOverlay()
+        let canvas = overlay.canvas
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.isScrollEnabled = false
@@ -100,6 +167,7 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
         canvas.delegate = self
         canvas.pageIndex = view.document?.index(for: page) ?? 0
         canvas.isUserInteractionEnabled = isDrawing
+        overlay.isUserInteractionEnabled = isDrawing
         canvas.onResize = { [weak self, weak canvas] in
             if let canvas { self?.render(canvas) }
         }
@@ -115,9 +183,12 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
         eraser.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
         #endif
         canvas.addGestureRecognizer(eraser)
-        canvases[key] = canvas
+        overlays[key] = overlay
         render(canvas)
-        return canvas
+        DispatchQueue.main.async { [weak self, weak overlay] in
+            if let overlay { self?.sharpen(overlay) }
+        }
+        return overlay
     }
 
     @objc private func eraserMoved(_ gesture: UILongPressGestureRecognizer) {
@@ -125,20 +196,25 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
               toolPicker.selectedTool is PKEraserTool,
               let canvas = gesture.view as? InkCanvasView, let s = scale(for: canvas)
         else { return }
-        let p = gesture.location(in: canvas)
+        // In page points, whatever the canvas's own zoom.
+        guard let overlay = canvas.superview else { return }
+        let p = gesture.location(in: overlay)
         onErase?(canvas.pageIndex, CGPoint(x: p.x / s, y: p.y / s))
     }
 
     func pdfView(_ view: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
-        if let canvas = overlayView as? InkCanvasView { toolPicker.removeObserver(canvas) }
-        canvases[ObjectIdentifier(page)] = nil
+        if let overlay = overlayView as? InkPageOverlay { toolPicker.removeObserver(overlay.canvas) }
+        overlays[ObjectIdentifier(page)] = nil
     }
 
     // MARK: Drawing
 
+    /// Canvas (drawing) units per page point. The drawing is in the
+    /// canvas's content units, which its own zoom doesn't change.
     private func scale(for canvas: InkCanvasView) -> CGFloat? {
-        guard let page = pdfView?.document?.page(at: canvas.pageIndex), canvas.bounds.width > 0 else { return nil }
-        return canvas.bounds.width / page.bounds(for: .mediaBox).width
+        guard let page = pdfView?.document?.page(at: canvas.pageIndex), let overlay = canvas.superview,
+              overlay.bounds.width > 0 else { return nil }
+        return overlay.bounds.width / page.bounds(for: .mediaBox).width
     }
 
     private func render(_ canvas: InkCanvasView) {
@@ -168,33 +244,77 @@ extension InkOverlayController: UIGestureRecognizerDelegate {
 }
 #endif
 
-/// On Mac (no Pencil) handwriting is shown as images on top of the page.
+/// On Mac (no PencilKit canvas) handwriting is drawn by the page itself.
+/// The strokes are drawn as shapes, not as a picture, so they stay sharp
+/// at any zoom.
 final class InkImageAnnotation: PDFAnnotation {
-    var image: CGImage?
+    private var strokes: [PKStroke] = []
+    /// From top-down page coordinates (as the strokes are saved) to the page's own.
+    private var flip = CGAffineTransform.identity
 
     override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        guard let image else { return }
         context.saveGState()
-        context.draw(image, in: bounds)
+        context.concatenate(flip)
+        InkRenderer.draw(strokes, in: context)
         context.restoreGState()
     }
 
     static func make(for drawing: PKDrawing, on page: PDFPage) -> InkImageAnnotation? {
-        let rect = drawing.bounds
-        guard !rect.isEmpty else { return nil }
+        guard !drawing.bounds.isEmpty else { return nil }
+        // Room for the full width of the strokes: the page clips what is outside.
+        let widest = drawing.strokes.flatMap { $0.path.map(\.size.width) }.max() ?? 0
+        let rect = drawing.bounds.insetBy(dx: -widest - 2, dy: -widest - 2)
         let annotation = InkImageAnnotation(bounds: InkLayout.fromTopDown(rect, on: page), forType: .stamp, withProperties: nil)
-        #if os(macOS)
-        // Always the light look: the page is white even in dark mode, and
-        // PencilKit would otherwise turn black ink white.
-        var image: NSImage?
-        NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
-            image = drawing.image(from: rect, scale: 3)
-        }
-        annotation.image = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        #else
-        annotation.image = drawing.image(from: rect, scale: 3).cgImage
-        #endif
+        let box = page.bounds(for: .mediaBox)
+        annotation.flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: box.minX, ty: box.maxY)
+        annotation.strokes = drawing.strokes
         annotation.isReadOnly = true
         return annotation
+    }
+}
+
+/// Draws PencilKit strokes as vector shapes, close to how PencilKit shows them.
+enum InkRenderer {
+    static func draw(_ strokes: [PKStroke], in context: CGContext) {
+        for stroke in strokes {
+            let points = stroke.path.interpolatedPoints(by: .distance(0.6)).map {
+                (location: $0.location.applying(stroke.transform), width: max(0.4, $0.size.width), opacity: $0.opacity)
+            }
+            guard let first = points.first else { continue }
+            let color = stroke.ink.color.cgColor
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            switch stroke.ink.inkType {
+            case .marker:
+                // One see-through band of even width, so overlaps don't darken.
+                context.setLineCap(.butt)
+                context.setStrokeColor(color.copy(alpha: min(color.alpha, 0.6) * first.opacity) ?? color)
+                context.setLineWidth(points.map(\.width).max() ?? first.width)
+                context.setBlendMode(.multiply)
+                context.beginPath()
+                context.move(to: first.location)
+                for p in points.dropFirst() { context.addLine(to: p.location) }
+                if points.count == 1 { context.addLine(to: CGPoint(x: first.location.x + 0.1, y: first.location.y)) }
+                context.strokePath()
+                context.setBlendMode(.normal)
+            default:
+                // Pen and pencil: the width follows the pressure of each point.
+                let alpha = stroke.ink.inkType == .pencil ? 0.85 : 1.0
+                context.setStrokeColor(color.copy(alpha: color.alpha * alpha) ?? color)
+                if points.count == 1 {
+                    context.setFillColor(color)
+                    context.fillEllipse(in: CGRect(x: first.location.x - first.width / 2, y: first.location.y - first.width / 2,
+                                                   width: first.width, height: first.width))
+                    continue
+                }
+                for (a, b) in zip(points, points.dropFirst()) {
+                    context.setLineWidth((a.width + b.width) / 2)
+                    context.beginPath()
+                    context.move(to: a.location)
+                    context.addLine(to: b.location)
+                    context.strokePath()
+                }
+            }
+        }
     }
 }

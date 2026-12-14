@@ -331,6 +331,36 @@
         }
       }
     },
+    "Custom (%@)": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personalizzato (%@)"
+          }
+        }
+      }
+    },
+    "Custom Color": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore personalizzato"
+          }
+        }
+      }
+    },
+    "Custom Color…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore personalizzato…"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "it": {
@@ -387,6 +417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download dei pacchetti…"
+          }
+        }
+      }
+    },
+    "Edit Note": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica nota"
           }
         }
       }
@@ -531,6 +571,36 @@
         }
       }
     },
+    "Highlighted Text": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo evidenziato"
+          }
+        }
+      }
+    },
+    "Highlighter": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenziatore"
+          }
+        }
+      }
+    },
+    "Highlighter on: select text to highlight it in %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidenziatore attivo: seleziona il testo per evidenziarlo in %@"
+          }
+        }
+      }
+    },
     "Highlights": {
       "localizations": {
         "it": {
@@ -661,6 +731,16 @@
         }
       }
     },
+    "No notes yet. Tap a highlight and choose Add a note, or select text and tap Note.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuna nota. Tocca un'evidenziatura e scegli Aggiungi una nota, oppure seleziona del testo e tocca Nota."
+          }
+        }
+      }
+    },
     "No permission to open this folder.": {
       "localizations": {
         "it": {
@@ -727,6 +807,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattivo"
+          }
+        }
+      }
+    },
+    "On": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attivo"
           }
         }
       }
@@ -817,6 +917,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Risultato precedente"
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viola"
           }
         }
       }
@@ -1097,6 +1207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Riprova"
+          }
+        }
+      }
+    },
+    "Turn on the highlighter": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva l'evidenziatore"
           }
         }
       }

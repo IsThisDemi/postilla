@@ -23,13 +23,15 @@ enum DocumentLayout: String, CaseIterable, Identifiable {
     }
 }
 
-/// Selection captured when creating a note (the note is written in a separate
-/// sheet, and in the meantime the selection in the PDF might change).
+/// Note being written in the note sheet: on new text (the selection is
+/// captured, as it might change in the meantime) or on an existing highlight.
 private struct NoteDraft: Identifiable {
     let id = UUID()
-    let selection: PDFSelection
+    var selection: PDFSelection?
+    var annotationID: String?
     let quote: String
     var body = ""
+    var color: HighlightColor?
 }
 
 struct DocumentView: View {
@@ -37,6 +39,12 @@ struct DocumentView: View {
     @StateObject private var pdf = PDFController()
     @AppStorage("layout") private var layout: DocumentLayout = .study
     @AppStorage("color") private var activeColor: HighlightColor = .yellow
+    /// Highlighter on: every selection is highlighted right away (and on
+    /// iPad the Pencil highlights by sweeping over the text).
+    @State private var highlighting = false
+    /// Custom colors used recently, shown next to the ready-made ones.
+    @AppStorage("customColors") private var recentColors = ""
+    @State private var pickingCustomColor = false
     @State private var jump: EditorJump?
     @State private var showPanel = false
     @State private var noteDraft: NoteDraft?
@@ -70,6 +78,10 @@ struct DocumentView: View {
         .navigationSubtitle(statusText)
         #endif
         .toolbar { toolbar }
+        .customColorPicker(isPresented: $pickingCustomColor, initial: activeColor) { color in
+            activeColor = color
+            highlighting = true
+        }
         .inspector(isPresented: $showPanel) {
             AnnotationsPanel(session: session, pdf: pdf)
                 .inspectorColumnWidth(min: 260, ideal: 320, max: 420)
@@ -80,10 +92,15 @@ struct DocumentView: View {
             defaultFilename: String(localized: "\(session.title) (annotated)")
         ) { _ in }
         .sheet(item: $noteDraft) { draft in
-            NoteSheet(quote: draft.quote, color: activeColor) { body, color in
-                activeColor = color
-                session.annotate(selection: draft.selection, kind: .note, color: color, body: body)
-                pdf.clearSelection()
+            NoteSheet(quote: draft.quote, color: draft.color ?? activeColor, text: draft.body,
+                      isNew: draft.annotationID == nil) { body, color in
+                if let id = draft.annotationID {
+                    session.setNote(body, color: color, of: id)
+                } else if let selection = draft.selection {
+                    activeColor = color
+                    session.annotate(selection: selection, kind: .note, color: color, body: body)
+                    pdf.clearSelection()
+                }
             }
         }
         #if DEBUG
@@ -91,7 +108,16 @@ struct DocumentView: View {
         #endif
         .onAppear { session.undoManager = undoManager }
         .onChange(of: undoManager) { _, manager in session.undoManager = manager }
-        .onChange(of: drawing) { _, _ in pdf.menu = nil }
+        .onChange(of: drawing) { _, on in
+            pdf.menu = nil
+            if on { highlighting = false }
+        }
+        .onChange(of: highlighting) { _, on in
+            guard on else { return }
+            drawing = false
+            // Text already selected gets highlighted right away.
+            if pdf.hasSelection { highlight(activeColor) }
+        }
         .onChange(of: layout) { _, _ in pdf.menu = nil }
         .onChange(of: session.selectedAnnotationID) { _, id in
             if pdf.menu?.id != id { pdf.menu = nil }
@@ -142,6 +168,7 @@ struct DocumentView: View {
                 ink: session.ink,
                 inkPlacements: session.inkPlacements,
                 drawingEnabled: drawing,
+                highlighter: highlighting && layout != .source ? activeColor : nil,
                 controller: pdf,
                 onTapAnnotation: { id in
                     tappedInPDF = id != nil
@@ -155,6 +182,10 @@ struct DocumentView: View {
                     #endif
                 },
                 onErase: { id in session.delete(id) },
+                onHighlight: { selection in
+                    session.annotate(selection: selection, kind: .highlight, color: activeColor)
+                    pdf.clearSelection()
+                },
                 inkTool: inkTool,
                 onJumpToSource: { page, point in Task { await showInSource(page: page, point: point) } }
             )
@@ -214,7 +245,9 @@ struct DocumentView: View {
     @ViewBuilder private var quickMenu: some View {
         GeometryReader { geo in
             if let menu = pdf.menu, let annotation = session.annotations.first(where: { $0.id == menu.id }) {
-                let width: CGFloat = 340, height: CGFloat = 48
+                // Five buttons, the dots and the custom color well.
+                let dots = HighlightColor.palette(recent: recentColors).count
+                let width: CGFloat = 150 + CGFloat(dots) * 34 + 40, height: CGFloat = 48
                 let above = menu.rect.minY - height / 2 - 10
                 let y = above > height / 2 ? above : menu.rect.maxY + height / 2 + 10
                 AnnotationQuickMenu(
@@ -222,7 +255,8 @@ struct DocumentView: View {
                     onColor: { session.setColor($0, of: annotation.id) },
                     onNote: {
                         pdf.menu = nil
-                        showPanel = true
+                        noteDraft = NoteDraft(annotationID: annotation.id, quote: session.displayText(for: annotation),
+                                              body: annotation.body, color: annotation.color)
                     },
                     onSource: {
                         pdf.menu = nil
@@ -379,24 +413,33 @@ struct DocumentView: View {
         }
     }
 
-    /// One tap highlights the selection in the current color; holding it
-    /// (or clicking the arrow on Mac) picks another color.
+    /// One tap turns the highlighter on or off; holding it (or clicking the
+    /// arrow on Mac) picks the color, and turns it on.
     private var highlighterMenu: some View {
         Menu {
-            Picker("Color", selection: $activeColor) {
-                ForEach(HighlightColor.allCases) { color in
+            Picker("Color", selection: Binding(get: { activeColor }, set: { activeColor = $0; highlighting = true })) {
+                ForEach(HighlightColor.palette(recent: recentColors)) { color in
                     Label { Text(color.label) } icon: { color.swatch }
                         .tag(color)
                 }
             }
             .pickerStyle(.inline)
+            Button {
+                pickingCustomColor = true
+            } label: {
+                Label("Custom Color…", systemImage: "paintpalette")
+            }
         } label: {
-            Label { Text("Highlight") } icon: { activeColor.highlighterIcon(dark: colorScheme == .dark) }
+            Label { Text("Highlighter") } icon: { activeColor.highlighterIcon(dark: colorScheme == .dark, on: highlighting) }
         } primaryAction: {
-            highlight(activeColor)
+            highlighting.toggle()
         }
-        .help(pdf.hasSelection ? String(localized: "Highlight in \(activeColor.label.lowercased())")
-                               : String(localized: "Select some text to highlight it"))
+        .help(highlighting ? String(localized: "Highlighter on: select text to highlight it in \(activeColor.label.lowercased())")
+                           : String(localized: "Turn on the highlighter"))
+        .accessibilityValue(highlighting ? String(localized: "On") : String(localized: "Off"))
+        #if os(macOS)
+        .keyboardShortcut("h", modifiers: [.command, .shift])
+        #endif
     }
 
     private var moreMenu: some View {
@@ -497,6 +540,11 @@ struct DocumentView: View {
             try? await Task.sleep(for: .milliseconds(500))
             session.text.insert(contentsOf: text + "\n\n", at: at.lowerBound)
         }
+        if let text = defaults.string(forKey: "demoZoomAt") {
+            try? await Task.sleep(for: .milliseconds(500))
+            pdf.demoZoom(CGFloat(max(1, defaults.double(forKey: "demoZoom"))), at: text)
+        }
+        if defaults.bool(forKey: "demoHighlighter") { highlighting = true }
         if defaults.bool(forKey: "demoDraw") {
             try? await Task.sleep(for: .milliseconds(400))
             pdf.clearSelection()
@@ -667,9 +715,16 @@ private struct NoteSheet: View {
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(quote: String, color: HighlightColor, onSave: @escaping (String, HighlightColor) -> Void) {
+    let isNew: Bool
+    private let original: String
+
+    init(quote: String, color: HighlightColor, text: String = "", isNew: Bool = true,
+         onSave: @escaping (String, HighlightColor) -> Void) {
         self.quote = quote
         _color = State(initialValue: color)
+        _text = State(initialValue: text)
+        original = text
+        self.isNew = isNew
         self.onSave = onSave
     }
 
@@ -687,21 +742,9 @@ private struct NoteSheet: View {
                             .lineLimit(6)
                     }
                     .padding(.vertical, 2)
-                    HStack(spacing: 14) {
-                        ForEach(HighlightColor.allCases) { c in
-                            Button { color = c } label: {
-                                Circle()
-                                    .fill(c.color)
-                                    .frame(width: 26, height: 26)
-                                    .overlay(Circle().strokeBorder(.primary.opacity(c == color ? 0.75 : 0), lineWidth: 2.5))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(c.label)
-                            .accessibilityAddTraits(c == color ? .isSelected : [])
-                        }
-                    }
+                    HighlightColorDots(selected: color, size: 26) { color = $0 }
                 } header: {
-                    Text("Selected Text")
+                    Text(isNew ? LocalizedStringKey("Selected Text") : LocalizedStringKey("Highlighted Text"))
                 }
                 Section("Note") {
                     TextField("Write your note…", text: $text, axis: .vertical)
@@ -710,7 +753,7 @@ private struct NoteSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("New Note")
+            .navigationTitle(isNew ? String(localized: "New Note") : original.isEmpty ? String(localized: "Add Note") : String(localized: "Edit Note"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -718,7 +761,8 @@ private struct NoteSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { onSave(text, color); dismiss() }
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        // An existing note can be emptied: it goes back to a plain highlight.
+                        .disabled(isNew && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
             .onAppear { focused = true }
@@ -736,16 +780,7 @@ private struct AnnotationQuickMenu: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ForEach(HighlightColor.allCases) { color in
-                Button { onColor(color) } label: {
-                    Circle()
-                        .fill(color.color)
-                        .frame(width: 24, height: 24)
-                        .overlay(Circle().strokeBorder(.primary.opacity(annotation.color == color ? 0.8 : 0), lineWidth: 2.5))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(color.label)
-            }
+            HighlightColorDots(selected: annotation.color, size: 24, onPick: onColor)
             Divider().frame(height: 24)
             Button(action: onNote) {
                 Image(systemName: annotation.body.isEmpty ? "note.text.badge.plus" : "note.text")
@@ -817,32 +852,44 @@ extension HighlightColor {
 extension HighlightColor {
     /// Highlighter symbol with a bar in this color underneath, like the text
     /// color button in Pages: it shows which color one tap will use.
-    func highlighterIcon(dark: Bool) -> Image {
+    /// The highlighter symbol over a bar of the color; when the highlighter
+    /// is on, it sits on a rounded square of the color, like a pressed button.
+    func highlighterIcon(dark: Bool, on: Bool = false) -> Image {
         #if os(iOS)
-        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
+        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: on ? .semibold : .regular)
         let ink = dark ? UIColor.white : UIColor.black
         guard let symbol = UIImage(systemName: "highlighter", withConfiguration: config)?
             .withTintColor(ink.withAlphaComponent(0.85), renderingMode: .alwaysOriginal) else { return Image(systemName: "highlighter") }
-        let size = CGSize(width: max(symbol.size.width, 22), height: symbol.size.height + 6)
+        let pad: CGFloat = 5
+        let size = CGSize(width: max(symbol.size.width, 22) + pad * 2, height: symbol.size.height + 6 + pad * 2)
         let image = UIGraphicsImageRenderer(size: size).image { _ in
-            symbol.draw(at: CGPoint(x: (size.width - symbol.size.width) / 2, y: 0))
+            if on {
+                platformColor.withAlphaComponent(dark ? 0.45 : 0.4).setFill()
+                UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 8).fill()
+            }
+            symbol.draw(at: CGPoint(x: (size.width - symbol.size.width) / 2, y: pad))
             platformColor.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 2, y: size.height - 4, width: size.width - 4, height: 4), cornerRadius: 2).fill()
+            UIBezierPath(roundedRect: CGRect(x: pad + 2, y: size.height - pad - 4, width: size.width - pad * 2 - 4, height: 4), cornerRadius: 2).fill()
         }
         return Image(uiImage: image.withRenderingMode(.alwaysOriginal))
         #else
         guard let symbol = NSImage(systemSymbolName: "highlighter", accessibilityDescription: nil)?
-            .withSymbolConfiguration(.init(pointSize: 14, weight: .regular)) else { return Image(systemName: "highlighter") }
-        let size = NSSize(width: max(symbol.size.width, 18), height: symbol.size.height + 5)
+            .withSymbolConfiguration(.init(pointSize: 14, weight: on ? .semibold : .regular)) else { return Image(systemName: "highlighter") }
+        let pad: CGFloat = 3
+        let size = NSSize(width: max(symbol.size.width, 18) + pad * 2, height: symbol.size.height + 5 + pad * 2)
         let image = NSImage(size: size, flipped: false) { _ in
+            if on {
+                self.platformColor.withAlphaComponent(dark ? 0.45 : 0.4).setFill()
+                NSBezierPath(roundedRect: NSRect(origin: .zero, size: size), xRadius: 6, yRadius: 6).fill()
+            }
             let tinted = symbol.copy() as! NSImage
             tinted.lockFocus()
             (dark ? NSColor.white : NSColor.black).withAlphaComponent(0.8).set()
             NSRect(origin: .zero, size: tinted.size).fill(using: .sourceAtop)
             tinted.unlockFocus()
-            tinted.draw(at: NSPoint(x: (size.width - symbol.size.width) / 2, y: 5), from: .zero, operation: .sourceOver, fraction: 1)
+            tinted.draw(at: NSPoint(x: (size.width - symbol.size.width) / 2, y: 5 + pad), from: .zero, operation: .sourceOver, fraction: 1)
             self.platformColor.setFill()
-            NSBezierPath(roundedRect: NSRect(x: 2, y: 0, width: size.width - 4, height: 3), xRadius: 1.5, yRadius: 1.5).fill()
+            NSBezierPath(roundedRect: NSRect(x: pad + 2, y: pad, width: size.width - pad * 2 - 4, height: 3), xRadius: 1.5, yRadius: 1.5).fill()
             return true
         }
         image.isTemplate = false

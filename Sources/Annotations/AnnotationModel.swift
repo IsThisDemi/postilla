@@ -1,11 +1,44 @@
 import Foundation
 import SwiftUI
 
-/// Highlighter colors.
-enum HighlightColor: String, Codable, CaseIterable, Identifiable {
-    case yellow, green, blue, pink, orange
+/// Highlighter colors: six ready-made ones, or any color picked by the user.
+///
+/// In the annotation files the ready-made colors are saved by name ("yellow")
+/// and the others as hex ("#7B61FF").
+enum HighlightColor: Hashable, Identifiable, RawRepresentable, Codable {
+    case yellow, green, blue, pink, orange, purple
+    case custom(String)
+
+    static let presets: [HighlightColor] = [.yellow, .green, .blue, .pink, .orange, .purple]
+
+    init?(rawValue: String) {
+        if let preset = Self.presets.first(where: { $0.rawValue == rawValue }) {
+            self = preset
+        } else if let hex = Self.normalizedHex(rawValue) {
+            self = .custom(hex)
+        } else {
+            return nil
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .yellow: "yellow"
+        case .green: "green"
+        case .blue: "blue"
+        case .pink: "pink"
+        case .orange: "orange"
+        case .purple: "purple"
+        case .custom(let hex): hex
+        }
+    }
 
     var id: String { rawValue }
+
+    var isCustom: Bool {
+        if case .custom = self { return true }
+        return false
+    }
 
     var label: String {
         switch self {
@@ -14,6 +47,8 @@ enum HighlightColor: String, Codable, CaseIterable, Identifiable {
         case .blue: String(localized: "Blue")
         case .pink: String(localized: "Pink")
         case .orange: String(localized: "Orange")
+        case .purple: String(localized: "Purple")
+        case .custom(let hex): String(localized: "Custom (\(hex))")
         }
     }
 
@@ -24,10 +59,37 @@ enum HighlightColor: String, Codable, CaseIterable, Identifiable {
         case .blue: PlatformColor(red: 0.58, green: 0.82, blue: 0.99, alpha: 1)
         case .pink: PlatformColor(red: 0.98, green: 0.65, blue: 0.72, alpha: 1)
         case .orange: PlatformColor(red: 0.99, green: 0.73, blue: 0.45, alpha: 1)
+        case .purple: PlatformColor(red: 0.78, green: 0.66, blue: 0.98, alpha: 1)
+        case .custom(let hex): ColorHex.platformColor(hex)
         }
     }
 
     var color: Color { Color(platformColor) }
+
+    /// The color picked in a color picker (transparency is ignored: the
+    /// highlight has its own).
+    init(picked color: Color) {
+        self = .custom(ColorHex.hex(color))
+    }
+
+    /// "#rrggbb" or "rrggbb" as "#RRGGBB"; nil if it isn't a color.
+    static func normalizedHex(_ string: String) -> String? { ColorHex.normalized(string) }
+
+    /// Ready-made colors plus the custom ones used recently.
+    static func palette(recent: String) -> [HighlightColor] {
+        presets + recentCustom(recent)
+    }
+
+    /// Custom colors used recently, newest first, saved as "#AAAAAA,#BBBBBB".
+    static func recentCustom(_ saved: String) -> [HighlightColor] {
+        saved.split(separator: ",").compactMap { HighlightColor(rawValue: String($0)) }.filter(\.isCustom)
+    }
+
+    /// `saved` with `color` in front (custom colors only), at most three.
+    static func remembering(_ color: HighlightColor, in saved: String) -> String {
+        guard color.isCustom else { return saved }
+        return ([color] + recentCustom(saved).filter { $0 != color }).prefix(3).map(\.rawValue).joined(separator: ",")
+    }
 }
 
 enum AnnotationKind: String, Codable {
@@ -59,6 +121,9 @@ struct StudyAnnotation: Codable, Identifiable, Hashable {
     var body: String
     /// Last page it was found on (informational only).
     var resolvedPage: Int?
+
+    /// Has a note written on it (not just a highlight).
+    var hasNote: Bool { !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     enum CodingKeys: String, CodingKey {
         case id, kind, color, anchor, body
@@ -173,3 +238,32 @@ struct AnnotationFile: Codable {
         try encoder.encode(self).write(to: Self.url(for: document), options: .atomic)
     }
 }
+
+/// Colors written as "#RRGGBB".
+enum ColorHex {
+    static func normalized(_ string: String) -> String? {
+        var hex = string.trimmingCharacters(in: .whitespaces)
+        if hex.hasPrefix("#") { hex.removeFirst() }
+        guard hex.count == 6, hex.allSatisfy(\.isHexDigit) else { return nil }
+        return "#" + hex.uppercased()
+    }
+
+    static func platformColor(_ hex: String) -> PlatformColor {
+        let v = normalized(hex).flatMap { Int($0.dropFirst(), radix: 16) } ?? 0
+        return PlatformColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255,
+                             blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+    }
+
+    static func hex(_ color: Color) -> String {
+        #if os(macOS)
+        let c = NSColor(color).usingColorSpace(.sRGB) ?? .black
+        let (r, g, b) = (c.redComponent, c.greenComponent, c.blueComponent)
+        #else
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+        #endif
+        let byte = { (x: CGFloat) in Int((min(max(x, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(r), byte(g), byte(b))
+    }
+}
+

@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// The document's highlights and notes, grouped by page.
+/// The document's notes, grouped by page. Plain highlights stay on the page
+/// unless the Highlights or All filter is chosen.
 struct AnnotationsPanel: View {
     @ObservedObject var session: DocumentSession
     @ObservedObject var pdf: PDFController
     @State private var filter = ""
-    @State private var scope: Scope = .all
+    @AppStorage("panelScope") private var scope: Scope = .notes
 
     enum Scope: String, CaseIterable, Identifiable {
-        case all, highlights, notes
+        case notes, highlights, all
         var id: String { rawValue }
         var label: String {
             switch self {
@@ -24,7 +25,7 @@ struct AnnotationsPanel: View {
     private var groups: [(page: Int?, items: [StudyAnnotation])] {
         let query = filter.trimmingCharacters(in: .whitespaces)
         let visible = session.annotations.filter { a in
-            let hasNote = !a.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            let hasNote = a.hasNote
             switch scope {
             case .all: break
             case .highlights: if hasNote { return false }
@@ -77,7 +78,9 @@ struct AnnotationsPanel: View {
 
             let groups = groups
             if groups.isEmpty {
-                Text(filter.isEmpty ? String(localized: "Nothing here yet.") : String(localized: "No annotations match “\(filter)”."))
+                Text(!filter.isEmpty ? String(localized: "No annotations match “\(filter)”.")
+                     : scope == .notes ? String(localized: "No notes yet. Tap a highlight and choose Add a note, or select text and tap Note.")
+                     : String(localized: "Nothing here yet."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .listRowBackground(Color.clear)
@@ -170,6 +173,7 @@ private struct AnnotationRow: View {
     let onChange: (StudyAnnotation) -> Void
     let onDelete: () -> Void
 
+    @AppStorage("customColors") private var recentColors = ""
     private var note: String { annotation.body.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -205,7 +209,7 @@ private struct AnnotationRow: View {
         .contentShape(Rectangle())
         .contextMenu {
             Menu {
-                ForEach(HighlightColor.allCases) { color in
+                ForEach(HighlightColor.palette(recent: recentColors)) { color in
                     Button { recolor(color) } label: { Label { Text(color.label) } icon: { color.swatch } }
                 }
             } label: {
@@ -225,16 +229,7 @@ private struct AnnotationRow: View {
     private var editor: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                ForEach(HighlightColor.allCases) { color in
-                    Button { recolor(color) } label: {
-                        Circle()
-                            .fill(color.color)
-                            .frame(width: 22, height: 22)
-                            .overlay(Circle().strokeBorder(.primary.opacity(annotation.color == color ? 0.75 : 0), lineWidth: 2))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(color.label)
-                }
+                HighlightColorDots(selected: annotation.color, size: 20, onPick: recolor)
                 Spacer()
                 Button(role: .destructive, action: onDelete) {
                     Image(systemName: "trash")

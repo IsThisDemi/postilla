@@ -40,13 +40,16 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 
 - ✍️ **Apple Pencil, for real.** Pen, pencil, highlighter, eraser and lasso,
   right on the page. Circle a formula, underline a definition, draw an arrow in
-  the margin: each mark attaches to its line of text and follows it. On Mac,
+  the margin: each mark attaches to its line of text and follows it, and
+  stays sharp when you zoom in. On Mac,
   write with the mouse or trackpad using a pen, a marker and an eraser.
-- 🖍️ **Highlights and notes.** Select text, tap one of five colors, or add a
-  typed note. Tap a highlight to recolor it, add a note or delete it right
-  where it is, or rub it out with the Pencil eraser. Changed your mind? Undo
-  and redo work for every change. The annotations panel lists everything in
-  page order and can be filtered.
+- 🖍️ **Highlights and notes.** Turn on the highlighter and every selection
+  is colored right away; on iPad just sweep the Apple Pencil over the text.
+  Six colors, plus any custom color you pick. Highlights never pile up: a new
+  color replaces the old one where they overlap. Tap a highlight to recolor it, write a note on it or delete it, or
+  rub it out with the Pencil eraser. Undo and redo work for every change. The
+  side panel lists your notes in page order, and your highlights too if you
+  want.
 - 🔍 **Find anything.** Search the whole document, with every match
   highlighted and a quick jump to the next one.
 - ↔️ **From the page to the source and back.** ⌘-click a word in the PDF to
@@ -110,9 +113,10 @@ Grab the latest build from the [Releases](../../releases/latest) page.
 2. Open `Postilla.ipa` with AltStore. It signs the app with your free Apple ID.
 3. The app uses one of the 3 free app slots and must be refreshed every 7 days.
 
-**Mac (Apple Silicon, macOS 14 or later):** `Postilla-mac.zip`
+**Mac (Apple Silicon, macOS 14 or later):** `Postilla.dmg`
 
-1. Unzip the file and move Postilla to Applications.
+1. Open the disk image and drag Postilla to Applications. (`Postilla-mac.zip`
+   contains the same app.)
 2. The app isn't notarized, so the first time you open it, right-click it and
    choose **Open**. You can also run
    `xattr -dr com.apple.quarantine /Applications/Postilla.app`.
@@ -151,7 +155,8 @@ open Postilla.xcodeproj                # run PostillaIOS or PostillaMac
 ```
 
 To build the unsigned `.ipa` for AltStore, run `./make-ipa.sh`. The file is
-written to `build/Postilla.ipa`.
+written to `build/Postilla.ipa`. For the Mac, `./make-mac.sh` writes
+`build/Postilla.dmg` and `build/Postilla-mac.zip`.
 
 ### Tests
 

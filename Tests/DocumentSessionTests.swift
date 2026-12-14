@@ -177,6 +177,86 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertEqual(undo.undoActionName, "Add Note", "typing a note is undone by the text field, not here")
     }
 
+    // MARK: - Highlights don't pile up
+
+    private func marks(_ session: DocumentSession) -> Set<String> {
+        Set(session.annotations.map { "\($0.color.rawValue) \($0.anchor.text)\($0.hasNote ? " +note" : "")" })
+    }
+
+    func testANewHighlightTrimsTheOneUnderneath() async throws {
+        let (_, session) = try await openSession()
+        let undo = UndoManager()
+        session.undoManager = undo
+        session.annotate(selection: try selection("Every step shrinks the error by a constant factor.", in: session),
+                         kind: .highlight, color: .yellow)
+        await endOfEvent()
+        session.annotate(selection: try selection("shrinks the error", in: session), kind: .highlight, color: .green)
+        XCTAssertEqual(marks(session), ["yellow Everystep", "green shrinkstheerror", "yellow byaconstantfactor."])
+        XCTAssertTrue(session.annotations.allSatisfy { session.resolutions[$0.id]?.status == .exact })
+
+        // One undo brings back the single yellow highlight.
+        await endOfEvent()
+        undo.undo()
+        XCTAssertEqual(marks(session), ["yellow Everystepshrinkstheerrorbyaconstantfactor."])
+    }
+
+    func testHighlightingTheSameTextAgainReplacesIt() async throws {
+        let (_, session) = try await openSession()
+        session.annotate(selection: try selection("Neither test alone is safe.", in: session), kind: .highlight, color: .yellow)
+        session.annotate(selection: try selection("Neither test alone is safe.", in: session), kind: .highlight, color: .blue)
+        XCTAssertEqual(marks(session), ["blue Neithertestaloneissafe."])
+        // A wider one swallows it.
+        session.annotate(selection: try selection("test alone", in: session), kind: .highlight, color: .pink)
+        session.annotate(selection: try selection("Neither test alone is safe.", in: session), kind: .highlight, color: .green)
+        XCTAssertEqual(marks(session), ["green Neithertestaloneissafe."])
+    }
+
+    func testAHighlightGoesAroundNotes() async throws {
+        let (_, session) = try await openSession()
+        session.annotate(selection: try selection("shrinks the error", in: session), kind: .note, color: .blue, body: "Linear convergence")
+        session.annotate(selection: try selection("Every step shrinks the error by a constant factor.", in: session),
+                         kind: .highlight, color: .yellow)
+        XCTAssertEqual(marks(session), ["blue shrinkstheerror +note", "yellow Everystep", "yellow byaconstantfactor."])
+    }
+
+    func testOnlyNewNotesAreSelected() async throws {
+        let (_, session) = try await openSession()
+        session.annotate(selection: try selection("Neither test alone is safe.", in: session), kind: .highlight, color: .yellow)
+        XCTAssertNil(session.selectedAnnotationID, "a plain highlight doesn't open the panel")
+        let note = session.annotate(selection: try selection("It needs a good starting point.", in: session),
+                                    kind: .note, color: .green, body: "Start with bisection")
+        XCTAssertEqual(session.selectedAnnotationID, note.first?.id)
+    }
+
+    func testANoteCanBeAddedToAHighlightAndRemoved() async throws {
+        let (_, session) = try await openSession()
+        let id = try XCTUnwrap(session.annotate(selection: try selection("Neither test alone is safe.", in: session),
+                                                kind: .highlight, color: .yellow).first?.id)
+        session.setNote("Use both tests together", color: .pink, of: id)
+        XCTAssertEqual(session.annotations.first?.kind, .note)
+        XCTAssertEqual(session.annotations.first?.color, .pink)
+        session.setNote("  ", of: id)
+        XCTAssertEqual(session.annotations.first?.kind, .highlight)
+        XCTAssertFalse(session.annotations.first?.hasNote ?? true)
+    }
+
+    @MainActor
+    func testASweepCoversWholeWords() async throws {
+        let (_, session) = try await openSession()
+        let pdf = try XCTUnwrap(session.pdf)
+        let found = try selection("Neither test alone is safe.", in: session)
+        let page = try XCTUnwrap(found.pages.first)
+        let range = found.range(at: 0, on: page)
+        func middle(ofCharacter i: Int) throws -> CGPoint {
+            let b = try XCTUnwrap(page.selection(for: NSRange(location: range.location + i, length: 1))).bounds(for: page)
+            return CGPoint(x: b.midX, y: b.midY)
+        }
+        // From the middle of "alone" back to the middle of "Neither".
+        let selection = try XCTUnwrap(PDFStudyView.Coordinator.wordSelection(
+            in: pdf, from: (page, try middle(ofCharacter: 15)), to: (page, try middle(ofCharacter: 3))))
+        XCTAssertEqual(selection.string?.replacingOccurrences(of: "\n", with: " "), "Neither test alone")
+    }
+
     // MARK: - Export
 
     func testExportedPDFContainsHighlightsNotesAndHandwriting() async throws {

@@ -101,15 +101,37 @@ final class PDFController: ObservableObject {
             marks.append(copy)
         }
         if let flashed { marks.append(flashed) }
+        if let sweep { marks.append(sweep) }
         view.highlightedSelections = marks.isEmpty ? nil : marks
         if scroll, searchResults.indices.contains(searchIndex) {
             view.go(to: searchResults[searchIndex])
         }
     }
 
+    #if DEBUG
+    /// Screenshots: zooms in `factor` times on the first occurrence of `text`.
+    func demoZoom(_ factor: CGFloat, at text: String) {
+        guard let view, let found = view.document?.findString(text, withOptions: []).first, let page = found.pages.first else { return }
+        view.autoScales = false
+        view.scaleFactor = view.scaleFactorForSizeToFit * factor
+        let b = found.bounds(for: page)
+        view.go(to: CGRect(x: b.minX - 40, y: b.midY - 60, width: 80, height: 120), on: page)
+    }
+    #endif
+
+    /// Text the Pencil is sweeping over with the highlighter, shown in its color.
+    private var sweep: PDFSelection?
+
+    fileprivate func showSweep(_ selection: PDFSelection?, color: HighlightColor) {
+        selection?.color = color.platformColor.withAlphaComponent(0.5)
+        sweep = selection
+        showSearchResults(scroll: false)
+    }
+
     /// The PDF was recompiled: the old matches belong to the old document.
     fileprivate func documentReplaced() {
         flashed = nil
+        sweep = nil
         if !searchQuery.isEmpty { search(searchQuery, scroll: false) }
     }
 
@@ -182,13 +204,18 @@ struct PDFStudyView: PlatformViewRepresentable {
     let selectedID: String?
     let ink: [InkAnnotation]
     let inkPlacements: [String: InkPlacement]
-    /// Handwriting mode (iPad only).
+    /// Handwriting mode.
     let drawingEnabled: Bool
+    /// Highlighter mode and its color: selections are highlighted as soon as
+    /// they are made, and on iPad the Pencil highlights by sweeping over text.
+    var highlighter: HighlightColor?
     let controller: PDFController
     let onTapAnnotation: (String?) -> Void
     let onInkChanged: (Int, PKDrawing) -> Void
     /// The Apple Pencil eraser touched an annotation.
     var onErase: (String) -> Void = { _ in }
+    /// Text to highlight, from the highlighter mode.
+    var onHighlight: (PDFSelection) -> Void = { _ in }
     /// Pen, marker or eraser for writing with the mouse (Mac).
     var inkTool = InkTool()
     /// ⌘-click on the PDF: page and top-down point, to show in the source.
@@ -220,6 +247,17 @@ struct PDFStudyView: PlatformViewRepresentable {
         tap.cancelsTouchesInView = false
         tap.delegate = context.coordinator
         view.addGestureRecognizer(tap)
+        // Highlighter: the Pencil sweeps over text, a finger selects as usual.
+        let sweep = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.swept(_:)))
+        sweep.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        sweep.maximumNumberOfTouches = 1
+        sweep.delegate = context.coordinator
+        sweep.isEnabled = false
+        view.addGestureRecognizer(sweep)
+        context.coordinator.sweepGesture = sweep
+        let lifted = TouchEndObserver { [weak coordinator = context.coordinator] in coordinator?.selectionMayBeDone() }
+        lifted.delegate = context.coordinator
+        view.addGestureRecognizer(lifted)
         #else
         view.backgroundColor = .underPageBackgroundColor
         view.pageBreakMargins = NSEdgeInsets(top: 14, left: 0, bottom: 14, right: 0)
@@ -232,6 +270,7 @@ struct PDFStudyView: PlatformViewRepresentable {
         let click = NSClickGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         click.delaysPrimaryMouseButtonEvents = false
         view.addGestureRecognizer(click)
+        context.coordinator.watchMouseUp()
         #endif
         controller.view = view
         context.coordinator.view = view
@@ -250,6 +289,16 @@ struct PDFStudyView: PlatformViewRepresentable {
             coordinator.replaceDocument(in: view, with: document)
         }
         coordinator.drawOverlays(in: view)
+        #if DEBUG
+        if highlighter != nil, !coordinator.didDemoSweep, view.document != nil,
+           let text = UserDefaults.standard.string(forKey: "demoSweep") {
+            coordinator.didDemoSweep = true
+            let hold = UserDefaults.standard.double(forKey: "demoSweepHold")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak coordinator] in
+                coordinator?.demoSweep(over: text, hold: hold > 0 ? hold : 0.5)
+            }
+        }
+        #endif
         #if os(macOS)
         coordinator.observeScrolling(in: view)
         coordinator.macInk.isEnabled = drawingEnabled
@@ -274,6 +323,7 @@ struct PDFStudyView: PlatformViewRepresentable {
         coordinator.observeScrolling(in: view)
         coordinator.inkOverlay.update(view: view, ink: ink, placements: inkPlacements)
         coordinator.inkOverlay.setDrawing(drawingEnabled, in: view)
+        coordinator.setHighlighter(highlighter != nil, in: view)
         #endif
     }
 
@@ -310,6 +360,129 @@ struct PDFStudyView: PlatformViewRepresentable {
         #endif
 
         init(_ parent: PDFStudyView) { self.parent = parent }
+
+        // MARK: Highlighter mode
+
+        /// A selection was just made (finger or mouse lifted): with the
+        /// highlighter on, it becomes a highlight.
+        func selectionMayBeDone() {
+            guard parent.highlighter != nil else { return }
+            // Let the PDF view finish updating the selection first.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                guard let self, self.parent.highlighter != nil, let selection = self.view?.currentSelection,
+                      !(selection.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                self.parent.onHighlight(selection)
+            }
+        }
+
+        /// A point on a page, in the page's own coordinates.
+        typealias PagePoint = (page: PDFPage, point: CGPoint)
+
+        /// Text from `start` to `end`, extended to whole words, so a quick
+        /// sweep doesn't cut words in half.
+        static func wordSelection(in document: PDFDocument, from start: PagePoint, to end: PagePoint) -> PDFSelection? {
+            var a = start, b = end
+            if document.index(for: b.page) < document.index(for: a.page) { swap(&a, &b) }
+            guard let raw = a.page == b.page ? a.page.selection(from: a.point, to: b.point)
+                                             : document.selection(from: a.page, at: a.point, to: b.page, at: b.point),
+                  let first = raw.pages.first, let last = raw.pages.last else { return nil }
+            let ranges = { (page: PDFPage) in
+                (0..<raw.numberOfTextRanges(on: page)).map { raw.range(at: $0, on: page) }
+                    .filter { $0.location != NSNotFound && $0.length > 0 }
+            }
+            guard let lo0 = ranges(first).map(\.location).min(),
+                  let hi0 = ranges(last).map({ $0.location + $0.length - 1 }).max() else { return nil }
+            func isWord(_ page: PDFPage, _ i: Int) -> Bool {
+                guard let text = page.string as NSString?, i >= 0, i < text.length,
+                      let scalar = UnicodeScalar(text.character(at: i)) else { return false }
+                return CharacterSet.alphanumerics.contains(scalar)
+            }
+            var lo = lo0, hi = hi0
+            while lo > 0, isWord(first, lo - 1) { lo -= 1 }
+            while isWord(last, hi + 1) { hi += 1 }
+            if first == last { return first.selection(for: NSRange(location: lo, length: hi - lo + 1)) }
+            return document.selection(from: first, atCharacterIndex: lo, to: last, atCharacterIndex: hi)
+        }
+
+        /// The point under `point` (in the PDF view), if there is text there.
+        func character(at point: CGPoint) -> PagePoint? {
+            guard let view, let page = view.page(for: point, nearest: true) else { return nil }
+            let p = view.convert(point, to: page)
+            // Between two lines there is no character: look a little up and down.
+            for dy in [0, -3, 3, -6, 6] as [CGFloat] {
+                let q = CGPoint(x: p.x, y: p.y + dy)
+                let i = page.characterIndex(at: q)
+                if i >= 0, i != NSNotFound { return (page, q) }
+            }
+            return nil
+        }
+
+        #if DEBUG
+        var didDemoSweep = false
+
+        /// Screenshots: with the highlighter on, sweeps over `text` from a bit
+        /// inside its first word to a bit inside its last one (Pencil on iPad,
+        /// a mouse selection on Mac). The highlight is made after `hold` seconds.
+        func demoSweep(over text: String, hold: Double) {
+            guard let view, let found = view.document?.findString(text, withOptions: []).first,
+                  let page = found.pages.first else { return }
+            let lines = found.selectionsByLine().map { $0.bounds(for: page) }
+            guard let first = lines.first, let last = lines.last else { return }
+            let a = view.convert(CGPoint(x: first.minX + 6, y: first.midY), from: page)
+            let b = view.convert(CGPoint(x: last.maxX - 6, y: last.midY), from: page)
+            #if os(iOS)
+            sweep(began: a)
+            for i in 1...12 { sweep(movedTo: CGPoint(x: a.x + (b.x - a.x) * Double(i) / 12, y: a.y + (b.y - a.y) * Double(i) / 12)) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + hold) { self.sweepEnded() }
+            #else
+            guard let document = view.document, let start = character(at: a), let end = character(at: b),
+                  let selection = Self.wordSelection(in: document, from: start, to: end) else { return }
+            view.setCurrentSelection(selection, animate: false)
+            DispatchQueue.main.asyncAfter(deadline: .now() + hold) {
+                guard let window = view.window, let up = NSEvent.mouseEvent(
+                    with: .leftMouseUp, location: view.convert(b, to: nil), modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0) else { return }
+                NSApp.postEvent(up, atStart: false)
+            }
+            #endif
+        }
+        #endif
+
+        private var sweepStart: PagePoint?
+        private var sweepEnd: PagePoint?
+
+        func sweep(began point: CGPoint) {
+            sweepStart = character(at: point)
+            sweepEnd = sweepStart
+            updateSweep()
+        }
+
+        func sweep(movedTo point: CGPoint) {
+            if sweepStart == nil { sweepStart = character(at: point) }
+            if let here = character(at: point) { sweepEnd = here }
+            updateSweep()
+        }
+
+        func sweepEnded(cancelled: Bool = false) {
+            defer {
+                sweepStart = nil
+                sweepEnd = nil
+                if let color = parent.highlighter { parent.controller.showSweep(nil, color: color) }
+            }
+            guard !cancelled, let selection = currentSweep(),
+                  !(selection.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            parent.onHighlight(selection)
+        }
+
+        private func currentSweep() -> PDFSelection? {
+            guard let document = view?.document, let a = sweepStart, let b = sweepEnd else { return nil }
+            return Self.wordSelection(in: document, from: a, to: b)
+        }
+
+        private func updateSweep() {
+            guard let color = parent.highlighter else { return }
+            parent.controller.showSweep(currentSweep(), color: color)
+        }
 
         /// Replaces the PDF while keeping the page and the spot being read.
         func replaceDocument(in view: PDFView, with document: PDFDocument?) {
@@ -450,11 +623,58 @@ struct PDFStudyView: PlatformViewRepresentable {
         }
 
         #if os(iOS)
+        weak var sweepGesture: UIPanGestureRecognizer?
+        private var highlighterOn = false
+
+        /// With the highlighter on, the Pencil highlights instead of scrolling
+        /// (fingers still scroll).
+        func setHighlighter(_ on: Bool, in view: PDFView) {
+            guard on != highlighterOn else { return }
+            highlighterOn = on
+            sweepGesture?.isEnabled = on
+            var types: [UITouch.TouchType] = [.direct, .indirect, .indirectPointer]
+            if !on { types.append(.pencil) }
+            Self.scrollView(in: view)?.panGestureRecognizer.allowedTouchTypes = types.map { NSNumber(value: $0.rawValue) }
+        }
+
+        @objc func swept(_ gesture: UIPanGestureRecognizer) {
+            let point = gesture.location(in: view)
+            switch gesture.state {
+            case .began:
+                // Where the Pencil touched down, not where the gesture was recognized.
+                sweep(began: CGPoint(x: point.x - gesture.translation(in: view).x, y: point.y - gesture.translation(in: view).y))
+                sweep(movedTo: point)
+            case .changed: sweep(movedTo: point)
+            case .ended: sweepEnded()
+            default: sweepEnded(cancelled: true)
+            }
+        }
+
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
             if gesture.modifierFlags.contains(.command) { return jumpToSource(at: gesture.location(in: gesture.view)) }
             hit(at: gesture.location(in: gesture.view))
         }
         #else
+        private var mouseUpMonitor: Any?
+
+        /// With the highlighter on, a selection made with the mouse is
+        /// highlighted when the button is released.
+        func watchMouseUp() {
+            guard mouseUpMonitor == nil else { return }
+            mouseUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self, let view = self.view, event.window === view.window, !self.macInk.isEnabled,
+                          view.bounds.contains(view.convert(event.locationInWindow, from: nil)) else { return }
+                    self.selectionMayBeDone()
+                }
+                return event
+            }
+        }
+
+        deinit {
+            if let mouseUpMonitor { NSEvent.removeMonitor(mouseUpMonitor) }
+        }
+
         @objc func tapped(_ gesture: NSClickGestureRecognizer) {
             if NSApp.currentEvent?.modifierFlags.contains(.command) == true {
                 return jumpToSource(at: gesture.location(in: gesture.view))
@@ -539,6 +759,36 @@ struct PDFStudyView: PlatformViewRepresentable {
 }
 
 #if os(iOS)
+/// Never recognizes anything: it only reports when the fingers are lifted,
+/// without getting in the way of scrolling or selecting.
+final class TouchEndObserver: UIGestureRecognizer {
+    private let onEnd: () -> Void
+
+    init(onEnd: @escaping () -> Void) {
+        self.onEnd = onEnd
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        // Only fingers: the Pencil has its own sweep.
+        if touches.contains(where: { $0.type == .pencil }) { state = .failed }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if state == .possible { onEnd() }
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        // Selecting text cancels the touches of the views underneath.
+        if state == .possible { onEnd() }
+        state = .failed
+    }
+}
+
 extension PDFStudyView.Coordinator: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         true

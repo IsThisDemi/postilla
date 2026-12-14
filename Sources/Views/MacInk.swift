@@ -16,12 +16,23 @@ struct InkTool: Equatable {
 
     var color: InkColor { kind == .marker ? markerColor : penColor }
 
-    enum InkColor: String, CaseIterable, Identifiable {
-        case black, blue, red, green, yellow, pink
-        var id: String { rawValue }
+    enum InkColor: Hashable, Identifiable {
+        case black, blue, red, green, yellow, pink, purple
+        /// Any color, as "#RRGGBB".
+        case custom(String)
 
-        static let pens: [InkColor] = [.black, .blue, .red, .green]
-        static let markers: [InkColor] = [.yellow, .green, .pink, .blue]
+        var id: String {
+            if case .custom(let hex) = self { return hex }
+            return label
+        }
+
+        var isCustom: Bool {
+            if case .custom = self { return true }
+            return false
+        }
+
+        static let pens: [InkColor] = [.black, .blue, .red, .green, .purple]
+        static let markers: [InkColor] = [.yellow, .green, .pink, .blue, .purple]
 
         var platformColor: PlatformColor {
             switch self {
@@ -31,6 +42,8 @@ struct InkTool: Equatable {
             case .green: PlatformColor(red: 0.13, green: 0.58, blue: 0.30, alpha: 1)
             case .yellow: PlatformColor(red: 1.00, green: 0.85, blue: 0.20, alpha: 1)
             case .pink: PlatformColor(red: 1.00, green: 0.45, blue: 0.62, alpha: 1)
+            case .purple: PlatformColor(red: 0.50, green: 0.30, blue: 0.85, alpha: 1)
+            case .custom(let hex): ColorHex.platformColor(hex)
             }
         }
 
@@ -44,6 +57,8 @@ struct InkTool: Equatable {
             case .green: String(localized: "Green")
             case .yellow: String(localized: "Yellow")
             case .pink: String(localized: "Pink")
+            case .purple: String(localized: "Purple")
+            case .custom(let hex): String(localized: "Custom (\(hex))")
             }
         }
     }
@@ -236,6 +251,15 @@ final class MacInkInputView: NSView {
 /// Pen, marker and eraser for writing with a mouse or trackpad.
 struct InkToolPalette: View {
     @Binding var tool: InkTool
+    /// The ready-made colors, plus the custom one if it is in use.
+    private var choices: [InkTool.InkColor] {
+        let base = tool.kind == .marker ? InkTool.InkColor.markers : InkTool.InkColor.pens
+        return tool.color.isCustom ? base + [tool.color] : base
+    }
+
+    private func setColor(_ color: InkTool.InkColor) {
+        if tool.kind == .marker { tool.markerColor = color } else { tool.penColor = color }
+    }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -259,9 +283,9 @@ struct InkToolPalette: View {
             if tool.kind != .eraser {
                 Divider().frame(height: 22)
                 HStack(spacing: 9) {
-                    ForEach(tool.kind == .marker ? InkTool.InkColor.markers : InkTool.InkColor.pens) { color in
+                    ForEach(choices) { color in
                         Button {
-                            if tool.kind == .marker { tool.markerColor = color } else { tool.penColor = color }
+                            setColor(color)
                         } label: {
                             Circle()
                                 .fill(color.color)
@@ -273,6 +297,7 @@ struct InkToolPalette: View {
                         .help(color.label)
                         .accessibilityLabel(color.label)
                     }
+                    CustomColorWell(current: tool.color.color, size: 22) { setColor(.custom(ColorHex.hex($0))) }
                 }
             } else {
                 Text("Erases handwriting and highlights")

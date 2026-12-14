@@ -303,31 +303,90 @@ final class DocumentSession: ObservableObject, Identifiable {
         return out
     }
 
-    /// Creates one annotation for each page the selection touches.
+    /// Highlights (or adds a note to) the selected text, with one annotation
+    /// for each page the selection touches.
+    ///
+    /// Highlights never pile up: where the new one covers plain highlights,
+    /// those are trimmed (or removed) and the new color wins. Highlights with
+    /// a note are kept whole, and a new highlight goes around them.
     @discardableResult
     func annotate(selection: PDFSelection, kind: AnnotationKind, color: HighlightColor, body: String = "") -> [StudyAnnotation] {
         guard let pdf else { return [] }
-        registerUndo(kind == .note ? String(localized: "Add Note") : String(localized: "Highlight"))
-        var created: [StudyAnnotation] = []
-        for page in selection.pages {
+        let ranges: [(index: Int, range: Range<Int>)] = selection.pages.compactMap { page in
             let index = pdf.index(for: page)
-            guard pageTexts.indices.contains(index) else { continue }
-            let pageText = pageTexts[index]
+            guard pageTexts.indices.contains(index) else { return nil }
             let count = selection.numberOfTextRanges(on: page)
             let ranges = (0..<count).map { selection.range(at: $0, on: page) }.filter { $0.location != NSNotFound && $0.length > 0 }
             guard let lo = ranges.map(\.location).min(), let hi = ranges.map({ $0.location + $0.length }).max(),
-                  let normalized = pageText.normalizedRange(for: NSRange(location: lo, length: hi - lo))
-            else { continue }
-            let anchor = AnchorEngine.makeAnchor(page: pageText, range: normalized)
-            var annotation = StudyAnnotation(kind: kind, color: color, anchor: anchor, body: body)
-            annotation.resolvedPage = index
-            annotations.append(annotation)
-            created.append(annotation)
-            resolutions[annotation.id] = AnchorEngine.resolve(anchor, in: pageTexts)
+                  let normalized = pageTexts[index].normalizedRange(for: NSRange(location: lo, length: hi - lo))
+            else { return nil }
+            return (index, normalized)
+        }
+        guard !ranges.isEmpty else { return [] }
+        registerUndo(kind == .note ? String(localized: "Add Note") : String(localized: "Highlight"))
+        var created: [StudyAnnotation] = []
+        for (index, range) in ranges {
+            let pageText = pageTexts[index]
+            // What is already highlighted on this page, in the same units.
+            let existing: [(annotation: StudyAnnotation, range: Range<Int>)] = annotations.compactMap { a in
+                guard let r = resolutions[a.id], r.status != .notFound, r.page == index, let pr = r.pageRange,
+                      let nr = pageText.normalizedRange(for: pr), nr.overlaps(range) else { return nil }
+                return (a, nr)
+            }
+            // A new highlight goes around the ones with a note.
+            var pieces = [range]
+            if kind == .highlight {
+                for item in existing where item.annotation.hasNote {
+                    pieces = pieces.flatMap { Self.subtract(item.range, from: $0) }
+                }
+                pieces = pieces.filter { $0.count >= 2 || $0 == range }
+            }
+            // Plain highlights under the new one are trimmed.
+            for item in existing where !item.annotation.hasNote {
+                annotations.removeAll { $0.id == item.annotation.id }
+                resolutions[item.annotation.id] = nil
+                for (i, rest) in Self.subtract(range, from: item.range).filter({ $0.count >= 2 }).enumerated() {
+                    var kept = item.annotation
+                    if i > 0 { kept = StudyAnnotation(kind: kept.kind, color: kept.color, anchor: kept.anchor) }
+                    kept.anchor = AnchorEngine.makeAnchor(page: pageText, range: rest)
+                    kept.resolvedPage = index
+                    annotations.append(kept)
+                    resolutions[kept.id] = AnchorEngine.resolve(kept.anchor, in: pageTexts)
+                }
+            }
+            for piece in pieces {
+                var annotation = StudyAnnotation(kind: kind, color: color, anchor: AnchorEngine.makeAnchor(page: pageText, range: piece), body: body)
+                annotation.resolvedPage = index
+                annotations.append(annotation)
+                created.append(annotation)
+                resolutions[annotation.id] = AnchorEngine.resolve(annotation.anchor, in: pageTexts)
+            }
         }
         persistAnnotations()
-        if let last = created.last { selectedAnnotationID = last.id }
+        // A new note shows up in the panel; a plain highlight just stays on the page.
+        if kind == .note, let last = created.last { selectedAnnotationID = last.id }
         return created
+    }
+
+    /// `range` minus `cut`: zero, one or two pieces.
+    static func subtract(_ cut: Range<Int>, from range: Range<Int>) -> [Range<Int>] {
+        guard cut.overlaps(range) else { return [range] }
+        var out: [Range<Int>] = []
+        if range.lowerBound < cut.lowerBound { out.append(range.lowerBound..<cut.lowerBound) }
+        if cut.upperBound < range.upperBound { out.append(cut.upperBound..<range.upperBound) }
+        return out
+    }
+
+    /// Writes or changes the note of an annotation (an empty note makes it a plain highlight).
+    func setNote(_ body: String, color: HighlightColor? = nil, of id: String) {
+        guard var annotation = annotations.first(where: { $0.id == id }) else { return }
+        registerUndo(annotation.hasNote ? String(localized: "Edit Note") : String(localized: "Add Note"))
+        annotation.body = body
+        annotation.kind = annotation.hasNote ? .note : .highlight
+        if let color { annotation.color = color }
+        guard let i = annotations.firstIndex(where: { $0.id == id }) else { return }
+        annotations[i] = annotation
+        persistAnnotations()
     }
 
     func update(_ annotation: StudyAnnotation) {

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 @main
 struct PostillaApp: App {
@@ -31,6 +32,10 @@ struct PostillaApp: App {
 struct RootView: View {
     @EnvironmentObject private var workspace: Workspace
     @State private var pickingFolder = false
+    @State private var creatingNotebook = false
+    @State private var creatingDeck = false
+    @State private var importing: ImportKind?
+    @State private var deleting: WorkspaceItem?
     #if DEBUG
     @State private var columns: NavigationSplitViewVisibility =
         UserDefaults.standard.bool(forKey: "hideSidebar") ? .detailOnly : .automatic
@@ -38,32 +43,58 @@ struct RootView: View {
     @State private var columns: NavigationSplitViewVisibility = .automatic
     #endif
 
+    enum ImportKind: Identifiable {
+        case pdfNotebook, reviewFile, reviewFolder
+        var id: Self { self }
+    }
+
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             sidebar
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
         } detail: {
-            if let session = workspace.session {
-                DocumentView(session: session)
-                    .id(session.id)
-                    .environment(\.toggleSidebar) {
-                        withAnimation {
-                            columns = (columns == .all || columns == .doubleColumn) ? .detailOnly : .doubleColumn
-                        }
+            detail
+                .environment(\.toggleSidebar) {
+                    withAnimation {
+                        columns = (columns == .all || columns == .doubleColumn) ? .detailOnly : .doubleColumn
                     }
-            } else if workspace.folder == nil {
-                WelcomeView { pickingFolder = true }
-            } else {
-                ContentUnavailableView {
-                    Label("Choose a Document", systemImage: "doc.text")
-                } description: {
-                    Text("Select a Typst file in the sidebar to start studying it.")
                 }
-            }
         }
         .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { workspace.open(folder: url) }
         }
+        .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
+                      allowedContentTypes: importTypes) { [importing] result in
+            guard case .success(let url) = result else { return }
+            switch importing {
+            case .pdfNotebook: workspace.importPDFNotebook(from: url)
+            case .reviewFile, .reviewFolder: workspace.importDeck(from: url)
+            case nil: break
+            }
+        }
+        .sheet(isPresented: $creatingNotebook) {
+            NewNotebookSheet { title, cover, paper, size in
+                workspace.createNotebook(title: title, cover: cover, paper: paper, size: size)
+            }
+        }
+        .sheet(isPresented: $creatingDeck) {
+            NewDeckSheet { title in workspace.createDeck(title: title) }
+        }
+        .confirmationDialog(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let deleting { workspace.delete(deleting) }
+                deleting = nil
+            }
+        } message: {
+            Text("This can't be undone.")
+        }
+        #if DEBUG
+        .onAppear {
+            // Only for testing during development: `-demoNewNotebook YES` opens the sheet.
+            if UserDefaults.standard.bool(forKey: "demoNewNotebook") { creatingNotebook = true }
+        }
+        #endif
         .alert("Error", isPresented: Binding(get: { workspace.error != nil }, set: { if !$0 { workspace.error = nil } })) {
             Button("OK") { workspace.error = nil }
         } message: {
@@ -71,30 +102,88 @@ struct RootView: View {
         }
     }
 
+    private var importTypes: [UTType] {
+        switch importing {
+        case .pdfNotebook: [.pdf]
+        case .reviewFolder: [.folder]
+        default: [.json]
+        }
+    }
+
+    private var deleteTitle: String {
+        guard let deleting else { return "" }
+        return String(localized: "Delete “\(deleting.name)”?")
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let session = workspace.session {
+            DocumentView(session: session)
+                .id(session.id)
+        } else if let notebook = workspace.notebook {
+            NotebookView(session: notebook)
+                .id(notebook.id)
+        } else if let deck = workspace.deck {
+            ReviewDeckView(session: deck)
+                .id(deck.id)
+        } else if workspace.folder == nil {
+            WelcomeView { pickingFolder = true }
+        } else {
+            ContentUnavailableView {
+                Label("Choose Something to Study", systemImage: "books.vertical")
+            } description: {
+                Text("Pick a Typst document, a notebook or a review deck in the sidebar.")
+            }
+        }
+    }
+
     private var sidebar: some View {
-        List(selection: $workspace.selectedFile) {
+        List(selection: $workspace.selection) {
             if let folder = workspace.folder {
-                Section {
-                    ForEach(workspace.files, id: \.self) { url in
-                        FileRow(
-                            name: url.deletingPathExtension().lastPathComponent,
-                            folder: subfolder(of: url),
-                            details: workspace.details[url]
-                        )
-                        .tag(url)
+                if !workspace.files.isEmpty {
+                    Section {
+                        ForEach(workspace.files, id: \.self) { url in
+                            FileRow(
+                                symbol: "doc.richtext", tint: .accentColor,
+                                name: url.deletingPathExtension().lastPathComponent,
+                                folder: subfolder(of: url),
+                                details: workspace.details[url]
+                            )
+                            .tag(WorkspaceItem.document(url))
+                        }
+                    } header: {
+                        Label(folder.lastPathComponent, systemImage: "folder")
                     }
-                } header: {
-                    Label(folder.lastPathComponent, systemImage: "folder")
+                }
+                if !workspace.notebooks.isEmpty {
+                    Section("Notebooks") {
+                        ForEach(workspace.notebooks, id: \.self) { url in
+                            NotebookRow(url: url, folder: subfolder(of: url))
+                                .tag(WorkspaceItem.notebook(url))
+                                .contextMenu { itemMenu(.notebook(url)) }
+                        }
+                    }
+                }
+                if !workspace.decks.isEmpty {
+                    Section("Review") {
+                        ForEach(workspace.decks, id: \.self) { url in
+                            DeckRow(url: url, folder: subfolder(of: url))
+                                .tag(WorkspaceItem.deck(url))
+                                .contextMenu { itemMenu(.deck(url)) }
+                        }
+                    }
                 }
             }
         }
         .overlay {
-            if workspace.folder != nil && workspace.files.isEmpty {
+            if workspace.folder != nil && workspace.isEmpty {
                 ContentUnavailableView {
-                    Label("No Typst Files", systemImage: "doc.questionmark")
+                    Label("Nothing Here Yet", systemImage: "tray")
                 } description: {
-                    Text("This folder has no .typ files.")
+                    Text("This folder has no Typst files, notebooks or review decks.")
                 } actions: {
+                    Button("New Notebook") { creatingNotebook = true }
+                    Button("Import Review Questions") { importing = .reviewFolder }
                     Button("Choose Another Folder") { pickingFolder = true }
                 }
             }
@@ -111,6 +200,22 @@ struct RootView: View {
             }
             if workspace.folder != nil {
                 ToolbarItem {
+                    Menu {
+                        Section("Notebooks") {
+                            Button("New Notebook…", systemImage: "book.closed") { creatingNotebook = true }
+                            Button("Notebook from PDF…", systemImage: "doc.badge.plus") { importing = .pdfNotebook }
+                        }
+                        Section("Review") {
+                            Button("New Review Deck…", systemImage: "rectangle.stack.badge.plus") { creatingDeck = true }
+                            Button("Import Questions from Folder…", systemImage: "folder") { importing = .reviewFolder }
+                            Button("Import Questions from JSON…", systemImage: "curlybraces") { importing = .reviewFile }
+                        }
+                    } label: {
+                        Label("New", systemImage: "plus")
+                    }
+                    .help("New notebook or review deck")
+                }
+                ToolbarItem {
                     Button {
                         workspace.rescan()
                     } label: {
@@ -122,6 +227,15 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder
+    private func itemMenu(_ item: WorkspaceItem) -> some View {
+        #if os(macOS)
+        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+        Divider()
+        #endif
+        Button("Delete…", role: .destructive) { deleting = item }
+    }
+
     private func subfolder(of url: URL) -> String? {
         let path = workspace.relativePath(url)
         let parent = (path as NSString).deletingLastPathComponent
@@ -129,17 +243,99 @@ struct RootView: View {
     }
 }
 
+/// A notebook in the sidebar: its cover color and number of pages.
+private struct NotebookRow: View {
+    let url: URL
+    let folder: String?
+
+    var body: some View {
+        let file = try? NotebookStore.read(url)
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill((file?.cover ?? .blue).coverColor.gradient)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(.black.opacity(0.18)).frame(width: 3)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .frame(width: 20, height: 26)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(file?.title ?? url.deletingPathExtension().lastPathComponent)
+                    .font(.body.weight(.medium))
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    if let folder {
+                        Text(folder).lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: "·")
+                    }
+                    Text("\(file?.pages.count ?? 0) pages")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+/// A review deck in the sidebar: how many questions are waiting today.
+private struct DeckRow: View {
+    let url: URL
+    let folder: String?
+
+    var body: some View {
+        let deck = try? ReviewDeck.read(from: url)
+        let due = deck.map { d in
+            ReviewScheduler.queue(cards: d.cards.map(\.id), progress: d.progress, newPerDay: d.newPerDay).today.count
+        } ?? 0
+        HStack(spacing: 10) {
+            Image(systemName: "rectangle.stack.fill")
+                .font(.title3)
+                .foregroundStyle(.orange)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(deck?.title ?? WorkspaceItem.deck(url).name)
+                    .font(.body.weight(.medium))
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    if let folder {
+                        Text(folder).lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: "·")
+                    }
+                    Text("\(deck?.cards.count ?? 0) questions")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if due > 0 {
+                Text(due, format: .number)
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(.orange, in: Capsule())
+                    .help("Questions to review today")
+            }
+        }
+        .padding(.vertical, 3)
+    }
+}
+
 /// One document in the sidebar: name, subfolder, last change and number of annotations.
 private struct FileRow: View {
+    let symbol: String
+    let tint: Color
     let name: String
     let folder: String?
     let details: Workspace.FileDetails?
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "doc.richtext")
+            Image(systemName: symbol)
                 .font(.title3)
-                .foregroundStyle(.tint)
+                .foregroundStyle(tint)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)

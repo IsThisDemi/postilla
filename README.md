@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Mark up your Typst documents like paper. Edit them like code.</b><br>
-  Highlights, notes and Apple Pencil handwriting that stay in place when you edit the text.
+  Highlights, notes and Apple Pencil handwriting that stay in place when you edit the text,<br>
+  plus handwritten notebooks and a review mode to study from memory.
 </p>
 
 <p align="center">
@@ -70,12 +71,25 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 - 🎨 **A real editor.** Typst syntax coloring, with errors and warnings
   underlined at the exact spot. Tap an error to jump to it. While you fix it,
   the last good preview stays on screen.
+- 📓 **Notebooks.** Free pages for handwritten notes, like a paper notebook:
+  blank, lined, grid or dotted paper in four tints, A4 or Letter. Add,
+  duplicate, reorder and delete pages from the page overview, bring in the
+  pages of a PDF to write on them, and export the whole notebook as a PDF.
+- 🧠 **Review from memory.** Write the questions you want to answer without
+  looking, with the points a complete answer must cover. Answer by hand or with
+  the keyboard on a blank sheet, then tick the points you covered: Postilla
+  works out the outcome and when the question comes back (1, 3, 7, 14 and 30
+  days). Train on a small group first, see the week ahead and the points you
+  keep forgetting. Answers can be written in Typst, formulas included.
+  Questions can be imported from a folder of text files or from JSON, and
+  edited in the app.
 - 🖥️ **iPad and Mac.** One app for both, with study, split and source views,
   plus light and dark appearance.
 - 🔒 **Your files stay yours.** No account, no cloud, no tracking.
   - Your `.typ` files are never modified.
   - Annotations are saved in a small `<name>.postilla.json` file next to each
     document, which you can sync or back up however you like.
+  - Notebooks and review decks are files in the same folder too.
 
 ## Screenshots
 
@@ -85,6 +99,20 @@ Postilla tells you, so nothing silently ends up in the wrong place.
   <img src="docs/mac-dark.jpg" width="900" alt="Postilla on Mac in dark mode: source editor and preview side by side, with search">
   <br><sub><b>Source and preview side by side.</b> Syntax coloring on the left, the compiled document on the right, every search match highlighted.</sub>
 </p>
+
+### Notebooks and review
+
+<p align="center">
+  <img src="docs/mac-review.jpg" width="900" alt="Postilla on Mac: a review deck with today's questions, the week ahead and progress">
+  <br><sub><b>What to review today.</b> Today's questions, the week ahead, how solid the group is and the points you keep missing.</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/review.jpg" alt="Answering a question and ticking the points covered"><br><sub><b>Answer, then check.</b> Write on the blank sheet, tick what you covered and see the outcome before moving on.</sub></td>
+    <td width="50%"><img src="docs/notebook.jpg" alt="A handwritten notebook with the pages panel"><br><sub><b>Notebooks.</b> Lined, grid or dotted paper, with every page one tap away.</sub></td>
+  </tr>
+</table>
 
 ### iPad
 
@@ -134,6 +162,11 @@ Postilla is available in English and Italian and follows your device language.
 - **Handwriting.** Strokes are grouped into words and marks. Each group is
   stored relative to its nearest text line, and that line is anchored the same
   way as a highlight.
+- **Notebooks and review decks** are plain files in the same folder: a
+  notebook is a `.postillanote` folder with a JSON index, one PencilKit drawing
+  per page and the PDFs it uses; a review deck is a single `.review.json` file
+  with the questions and your progress. The review schedule is in
+  [`ReviewScheduler.swift`](Sources/Review/ReviewScheduler.swift).
 - **The compiler.** Typst is compiled to a static library
   ([`TypstBridge/`](TypstBridge)) with a small C interface. It keeps an
   incremental cache between compiles, which is why the preview updates so
@@ -162,7 +195,8 @@ written to `build/Postilla.ipa`. For the Mac, `./make-mac.sh` writes
 
 The test suite covers the anchoring engine, the annotation files, handwriting
 layout, the bundled compiler, syntax highlighting, jumps between PDF and source,
-undo and the annotated PDF export. It also includes
+undo, the annotated PDF export, notebooks, review scheduling and question
+import. It also includes
 end-to-end checks that compile a real document, annotate it, edit the source and
 verify that every annotation follows its text. The tests run on the Mac without
 opening the app:

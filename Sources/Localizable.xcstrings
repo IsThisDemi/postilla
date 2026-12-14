@@ -31,12 +31,140 @@
         }
       }
     },
+    "%@, %lld questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$lld domande"
+          }
+        }
+      }
+    },
+    "%@, back %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, torna %2$@"
+          }
+        }
+      }
+    },
+    "%lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld a day": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld al giorno"
+          }
+        }
+      }
+    },
+    "%lld answered: %@.": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld risposta: %@."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld risposte: %@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld clean": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pulita"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pulite"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days ago": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld giorno fa"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld giorni fa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld errors": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld errori"
+          }
+        }
+      }
+    },
+    "%lld failed": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fallita"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fallite"
+                }
+              }
+            }
           }
         }
       }
@@ -61,12 +189,268 @@
         }
       }
     },
+    "%lld new": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nuova"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nuove"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld di %2$lld"
+          }
+        }
+      }
+    },
+    "%lld pages": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pagina"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pagine"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld parts of pages %@ of the original PDF.": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld parte delle pagine %2$@ del PDF originale."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld parti delle pagine %2$@ del PDF originale."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld points": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld punto"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld punti"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld questions": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld domanda"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld domande"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld questions point to parts of the PDF they were taken from: choose it to see the original pages, with all the formulas.": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld domanda rimanda a parti del PDF da cui è stata presa: sceglilo per vedere le pagine originali, con tutte le formule."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld domande rimandano a parti del PDF da cui sono state prese: sceglilo per vedere le pagine originali, con tutte le formule."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld questions today": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld domanda oggi"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld domande oggi"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld times": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld volta"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld volte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld to redo": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld da rifare"
+          }
+        }
+      }
+    },
+    "%lld to review": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld da ripassare"
+          }
+        }
+      }
+    },
+    "%lld with reservations": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld con riserva"
+          }
+        }
+      }
+    },
+    "%lld.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld."
+          }
+        }
+      }
+    },
+    "%lld. %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld. %2$@"
+          }
+        }
+      }
+    },
+    "%lld/%lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "(Copy)": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(copia)"
+          }
+        }
+      }
+    },
+    "0": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0"
           }
         }
       }
@@ -101,6 +485,26 @@
         }
       }
     },
+    "1 point": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 punto"
+          }
+        }
+      }
+    },
+    "1 question today": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 domanda oggi"
+          }
+        }
+      }
+    },
     "A real Typst editor": {
       "localizations": {
         "it": {
@@ -111,12 +515,72 @@
         }
       }
     },
+    "A4 Landscape": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A4 orizzontale"
+          }
+        }
+      }
+    },
+    "A4 Portrait": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A4 verticale"
+          }
+        }
+      }
+    },
     "Add Note": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Aggiungi nota"
+          }
+        }
+      }
+    },
+    "Add Page": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi pagina"
+          }
+        }
+      }
+    },
+    "Add Page After": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi pagina dopo"
+          }
+        }
+      }
+    },
+    "Add Point": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi punto"
+          }
+        }
+      }
+    },
+    "Add Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi domanda"
           }
         }
       }
@@ -151,12 +615,72 @@
         }
       }
     },
+    "Add a page after this one": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi una pagina dopo questa"
+          }
+        }
+      }
+    },
+    "Add a question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi una domanda"
+          }
+        }
+      }
+    },
+    "After answering you tick the ones you covered. All of them, without help, is a clean answer.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dopo aver risposto spunti quelli che hai detto. Tutti, senza aiuti, è una risposta pulita."
+          }
+        }
+      }
+    },
+    "Ahead, %lld of %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In anticipo, %1$lld di %2$lld"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Tutte"
+          }
+        }
+      }
+    },
+    "All Questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tutte le domande"
+          }
+        }
+      }
+    },
+    "All done for today": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per oggi hai finito"
           }
         }
       }
@@ -181,12 +705,62 @@
         }
       }
     },
+    "Answer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risposta"
+          }
+        }
+      }
+    },
+    "Answer shown": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risposta mostrata"
+          }
+        }
+      }
+    },
+    "Back %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna %@"
+          }
+        }
+      }
+    },
+    "Back to Overview": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Torna alla panoramica"
+          }
+        }
+      }
+    },
     "Black": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Nero"
+          }
+        }
+      }
+    },
+    "Blank": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bianca"
           }
         }
       }
@@ -221,12 +795,62 @@
         }
       }
     },
+    "Change Cover": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia copertina"
+          }
+        }
+      }
+    },
+    "Change Paper": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia carta"
+          }
+        }
+      }
+    },
     "Choose Another Folder": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Scegli un’altra cartella"
+          }
+        }
+      }
+    },
+    "Choose Another…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegline un altro…"
+          }
+        }
+      }
+    },
+    "Choose PDF…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli PDF…"
+          }
+        }
+      }
+    },
+    "Choose Something to Study": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli cosa studiare"
           }
         }
       }
@@ -251,12 +875,42 @@
         }
       }
     },
+    "Choose what to train on": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli su cosa allenarti"
+          }
+        }
+      }
+    },
+    "Choose which questions to train on": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli su quali domande allenarti"
+          }
+        }
+      }
+    },
     "Circle, underline and scribble in the margins.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Cerchia, sottolinea e scrivi a margine."
+          }
+        }
+      }
+    },
+    "Clean": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulita"
           }
         }
       }
@@ -271,12 +925,32 @@
         }
       }
     },
+    "Clear what you wrote and write the answer again – ⌘R": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancella quello che hai scritto e riscrivi la risposta – ⌘R"
+          }
+        }
+      }
+    },
     "Close search": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Chiudi la ricerca"
+          }
+        }
+      }
+    },
+    "Collapse": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprimi"
           }
         }
       }
@@ -297,6 +971,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compilo…"
+          }
+        }
+      }
+    },
+    "Computed from the points you ticked and the help you used": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcolato dai punti spuntati e dagli aiuti usati"
+          }
+        }
+      }
+    },
+    "Couldn't save the notebook: %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare il quaderno: %@"
+          }
+        }
+      }
+    },
+    "Couldn't save the review deck: %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile salvare il ripasso: %@"
           }
         }
       }
@@ -331,6 +1035,36 @@
         }
       }
     },
+    "Cover": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copertina"
+          }
+        }
+      }
+    },
+    "Cream": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crema"
+          }
+        }
+      }
+    },
+    "Create": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea"
+          }
+        }
+      }
+    },
     "Custom (%@)": {
       "localizations": {
         "it": {
@@ -357,6 +1091,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colore personalizzato…"
+          }
+        }
+      }
+    },
+    "Deck Settings": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni del ripasso"
+          }
+        }
+      }
+    },
+    "Deck Settings…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni del ripasso…"
           }
         }
       }
@@ -391,12 +1145,112 @@
         }
       }
     },
+    "Delete Page": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina pagina"
+          }
+        }
+      }
+    },
+    "Delete Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina domanda"
+          }
+        }
+      }
+    },
+    "Delete this question and its progress?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare questa domanda e i suoi progressi?"
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminare “%@”?"
+          }
+        }
+      }
+    },
+    "Delete…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elimina…"
+          }
+        }
+      }
+    },
+    "Detail": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettaglio"
+          }
+        }
+      }
+    },
+    "Detail (optional)": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dettaglio (facoltativo)"
+          }
+        }
+      }
+    },
     "Documents": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Documenti"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fine"
+          }
+        }
+      }
+    },
+    "Done for today": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finito per oggi"
+          }
+        }
+      }
+    },
+    "Dotted": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A puntini"
           }
         }
       }
@@ -421,12 +1275,62 @@
         }
       }
     },
+    "Duplicate": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplica"
+          }
+        }
+      }
+    },
+    "Duplicate Page": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplica pagina"
+          }
+        }
+      }
+    },
+    "Duplicate Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplica domanda"
+          }
+        }
+      }
+    },
+    "Edit Groups": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica gruppi"
+          }
+        }
+      }
+    },
     "Edit Note": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Modifica nota"
+          }
+        }
+      }
+    },
+    "Edit Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica domanda"
           }
         }
       }
@@ -461,6 +1365,36 @@
         }
       }
     },
+    "Edit…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica…"
+          }
+        }
+      }
+    },
+    "End Review": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina ripasso"
+          }
+        }
+      }
+    },
+    "End the review – Esc": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termina il ripasso – Esc"
+          }
+        }
+      }
+    },
     "Eraser": {
       "localizations": {
         "it": {
@@ -491,12 +1425,72 @@
         }
       }
     },
+    "Every question goes back to new. The questions stay.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ogni domanda torna nuova. Le domande restano."
+          }
+        }
+      }
+    },
+    "Exam or subject": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esame o materia"
+          }
+        }
+      }
+    },
+    "Expand": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espandi"
+          }
+        }
+      }
+    },
+    "Export": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta"
+          }
+        }
+      }
+    },
     "Export Annotated PDF…": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Esporta PDF annotato…"
+          }
+        }
+      }
+    },
+    "Export PDF…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esporta PDF…"
+          }
+        }
+      }
+    },
+    "Failed": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fallita"
           }
         }
       }
@@ -521,12 +1515,82 @@
         }
       }
     },
+    "Folder of Text Files…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cartella di file di testo…"
+          }
+        }
+      }
+    },
+    "Format": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        }
+      }
+    },
+    "Formulas and formatting as in a Typst document, e.g. $integral_a^b f(x) dif x$.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formule e formattazione come in un documento Typst, ad es. $integral_a^b f(x) dif x$."
+          }
+        }
+      }
+    },
     "Green": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Verde"
+          }
+        }
+      }
+    },
+    "Grid": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A quadretti"
+          }
+        }
+      }
+    },
+    "Group": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppo"
+          }
+        }
+      }
+    },
+    "Group %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppo %lld"
+          }
+        }
+      }
+    },
+    "Groups": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppi"
           }
         }
       }
@@ -547,6 +1611,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrittura a mano"
+          }
+        }
+      }
+    },
+    "Help counts toward the outcome": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli aiuti contano per l'esito"
           }
         }
       }
@@ -621,12 +1695,192 @@
         }
       }
     },
+    "History": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storico"
+          }
+        }
+      }
+    },
+    "I'm Done": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ho finito"
+          }
+        }
+      }
+    },
+    "Import": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa"
+          }
+        }
+      }
+    },
+    "Import Progress": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa progressi"
+          }
+        }
+      }
+    },
+    "Import Questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa domande"
+          }
+        }
+      }
+    },
+    "Import Questions from Folder…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa domande da cartella…"
+          }
+        }
+      }
+    },
+    "Import Questions from JSON…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa domande da JSON…"
+          }
+        }
+      }
+    },
+    "Import Review Questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa domande di ripasso"
+          }
+        }
+      }
+    },
+    "Import from Folder…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa da cartella…"
+          }
+        }
+      }
+    },
+    "Import from JSON…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa da JSON…"
+          }
+        }
+      }
+    },
+    "Insert PDF": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci PDF"
+          }
+        }
+      }
+    },
+    "Insert PDF Pages…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inserisci pagine PDF…"
+          }
+        }
+      }
+    },
     "Keep Mine": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Tieni la mia"
+          }
+        }
+      }
+    },
+    "Letter Landscape": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letter orizzontale"
+          }
+        }
+      }
+    },
+    "Letter Portrait": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letter verticale"
+          }
+        }
+      }
+    },
+    "Level": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livello"
+          }
+        }
+      }
+    },
+    "Level %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livello %@"
+          }
+        }
+      }
+    },
+    "Limit New Questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limita le domande nuove"
+          }
+        }
+      }
+    },
+    "Lined": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A righe"
           }
         }
       }
@@ -661,6 +1915,36 @@
         }
       }
     },
+    "Mint": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menta"
+          }
+        }
+      }
+    },
+    "Missed: %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimenticati: %@"
+          }
+        }
+      }
+    },
+    "Mode": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modalità"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "it": {
@@ -671,12 +1955,212 @@
         }
       }
     },
+    "More Space": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Più spazio"
+          }
+        }
+      }
+    },
+    "Move Down": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta giù"
+          }
+        }
+      }
+    },
+    "Move Page": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta pagina"
+          }
+        }
+      }
+    },
+    "Move Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta domanda"
+          }
+        }
+      }
+    },
+    "Move Up": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sposta su"
+          }
+        }
+      }
+    },
+    "Move it to the end of today's queue – S": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spostala in fondo alla coda di oggi – S"
+          }
+        }
+      }
+    },
+    "Name": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome"
+          }
+        }
+      }
+    },
+    "New": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova"
+          }
+        }
+      }
+    },
+    "New Group": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo gruppo"
+          }
+        }
+      }
+    },
     "New Note": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Nuova nota"
+          }
+        }
+      }
+    },
+    "New Notebook": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo quaderno"
+          }
+        }
+      }
+    },
+    "New Notebook…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo quaderno…"
+          }
+        }
+      }
+    },
+    "New Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuova domanda"
+          }
+        }
+      }
+    },
+    "New Questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domande nuove"
+          }
+        }
+      }
+    },
+    "New Questions a Day": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domande nuove al giorno"
+          }
+        }
+      }
+    },
+    "New Review Deck": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo ripasso"
+          }
+        }
+      }
+    },
+    "New Review Deck…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo ripasso…"
+          }
+        }
+      }
+    },
+    "New notebook or review deck": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuovo quaderno o ripasso"
+          }
+        }
+      }
+    },
+    "New questions are introduced in this order.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le domande nuove arrivano in questo ordine."
+          }
+        }
+      }
+    },
+    "New questions come in tomorrow.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domani arrivano domande nuove."
+          }
+        }
+      }
+    },
+    "Next": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avanti"
           }
         }
       }
@@ -711,6 +2195,16 @@
         }
       }
     },
+    "No Questions Yet": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessuna domanda"
+          }
+        }
+      }
+    },
     "No Typst Files": {
       "localizations": {
         "it": {
@@ -727,6 +2221,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nessuna annotazione contiene “%@”."
+          }
+        }
+      }
+    },
+    "No answer written yet.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna risposta scritta."
           }
         }
       }
@@ -751,12 +2255,42 @@
         }
       }
     },
+    "No questions match “%@”.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna domanda corrisponde a “%@”."
+          }
+        }
+      }
+    },
     "No results": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Nessun risultato"
+          }
+        }
+      }
+    },
+    "No review questions were found here.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qui non ci sono domande di ripasso."
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuno"
           }
         }
       }
@@ -781,6 +2315,46 @@
         }
       }
     },
+    "Notebook": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quaderno"
+          }
+        }
+      }
+    },
+    "Notebook from PDF…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quaderno da PDF…"
+          }
+        }
+      }
+    },
+    "Notebook title": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titolo del quaderno"
+          }
+        }
+      }
+    },
+    "Notebooks": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quaderni"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "it": {
@@ -791,12 +2365,72 @@
         }
       }
     },
+    "Nothing Here Yet": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora niente"
+          }
+        }
+      }
+    },
+    "Nothing comes back this day.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In questo giorno non torna niente."
+          }
+        }
+      }
+    },
     "Nothing here yet.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Ancora niente qui."
+          }
+        }
+      }
+    },
+    "Nothing is scheduled.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non c’è niente in programma."
+          }
+        }
+      }
+    },
+    "Nothing left ahead": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niente da anticipare"
+          }
+        }
+      }
+    },
+    "Nothing left for today.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per oggi non resta niente."
+          }
+        }
+      }
+    },
+    "Number": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numero"
           }
         }
       }
@@ -821,12 +2455,32 @@
         }
       }
     },
+    "Often Missed": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dimenticati spesso"
+          }
+        }
+      }
+    },
     "On": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Attivo"
+          }
+        }
+      }
+    },
+    "Only this is shown while you answer.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mentre rispondi si vede solo questa."
           }
         }
       }
@@ -871,12 +2525,102 @@
         }
       }
     },
+    "Order": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordine"
+          }
+        }
+      }
+    },
+    "Original PDF": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF originale"
+          }
+        }
+      }
+    },
+    "Original Page": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina originale"
+          }
+        }
+      }
+    },
+    "PDF": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        }
+      }
+    },
     "Page %lld": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "pagina %lld"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagina %1$lld di %2$lld"
+          }
+        }
+      }
+    },
+    "Pages": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pagine"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carta"
+          }
+        }
+      }
+    },
+    "Paper of This Page": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carta di questa pagina"
+          }
+        }
+      }
+    },
+    "Pattern": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motivo"
           }
         }
       }
@@ -891,12 +2635,72 @@
         }
       }
     },
+    "Pick a Typst document, a notebook or a review deck in the sidebar.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli un documento Typst, un quaderno o un ripasso nella barra laterale."
+          }
+        }
+      }
+    },
     "Pink": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Rosa"
+          }
+        }
+      }
+    },
+    "Plain Text": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo semplice"
+          }
+        }
+      }
+    },
+    "Point": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punto"
+          }
+        }
+      }
+    },
+    "Points": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punti"
+          }
+        }
+      }
+    },
+    "Points left out in two or more answers.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punti saltati in due o più risposte."
+          }
+        }
+      }
+    },
+    "Points shown": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punti mostrati"
           }
         }
       }
@@ -911,6 +2715,26 @@
         }
       }
     },
+    "Press %@ to tick it": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Premi %@ per spuntarlo"
+          }
+        }
+      }
+    },
+    "Preview": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anteprima"
+          }
+        }
+      }
+    },
     "Previous match": {
       "localizations": {
         "it": {
@@ -921,12 +2745,162 @@
         }
       }
     },
+    "Progress": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progressi"
+          }
+        }
+      }
+    },
+    "Progress Only (_stato.json)…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo progressi (_stato.json)…"
+          }
+        }
+      }
+    },
+    "Progress from _stato.json…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Progressi da _stato.json…"
+          }
+        }
+      }
+    },
     "Purple": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Viola"
+          }
+        }
+      }
+    },
+    "Put before every answer written in Typst: imports, macros, text settings.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messo prima di ogni risposta scritta in Typst: import, macro, impostazioni del testo."
+          }
+        }
+      }
+    },
+    "Question": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domanda"
+          }
+        }
+      }
+    },
+    "Question %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domanda %lld"
+          }
+        }
+      }
+    },
+    "Questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domande"
+          }
+        }
+      }
+    },
+    "Questions from Folder…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domande da cartella…"
+          }
+        }
+      }
+    },
+    "Questions from JSON…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domande da JSON…"
+          }
+        }
+      }
+    },
+    "Questions imported with _ritagli.json can show the original pages of this PDF.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le domande importate con _ritagli.json possono mostrare le pagine originali di questo PDF."
+          }
+        }
+      }
+    },
+    "Questions never answered come in at most this many a day, in the group's order.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le domande mai fatte arrivano al massimo in questo numero al giorno, nell'ordine del gruppo."
+          }
+        }
+      }
+    },
+    "Questions to review today": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domande da ripassare oggi"
+          }
+        }
+      }
+    },
+    "Record": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra"
+          }
+        }
+      }
+    },
+    "Record and go to the next question – Return": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra e passa alla domanda successiva – Invio"
+          }
+        }
+      }
+    },
+    "Record with the points ticked so far – Return": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra con i punti spuntati finora – Invio"
           }
         }
       }
@@ -957,6 +2931,126 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aggiorna"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rimuovi"
+          }
+        }
+      }
+    },
+    "Rename": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina"
+          }
+        }
+      }
+    },
+    "Rename Notebook": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina quaderno"
+          }
+        }
+      }
+    },
+    "Rename…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rinomina…"
+          }
+        }
+      }
+    },
+    "Reset": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azzera"
+          }
+        }
+      }
+    },
+    "Reset All Progress": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azzera tutti i progressi"
+          }
+        }
+      }
+    },
+    "Reset Progress": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azzera progressi"
+          }
+        }
+      }
+    },
+    "Reset the progress of every question?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Azzerare i progressi di tutte le domande?"
+          }
+        }
+      }
+    },
+    "Review": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripasso"
+          }
+        }
+      }
+    },
+    "Review Ahead": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripassa in anticipo"
+          }
+        }
+      }
+    },
+    "Review Deck (JSON)…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripasso (JSON)…"
+          }
+        }
+      }
+    },
+    "Review Now": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ripassa ora"
           }
         }
       }
@@ -1011,6 +3105,26 @@
         }
       }
     },
+    "Search questions": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca domande"
+          }
+        }
+      }
+    },
+    "Section": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paragrafo"
+          }
+        }
+      }
+    },
     "Select a Typst file in the sidebar to start studying it.": {
       "localizations": {
         "it": {
@@ -1051,12 +3165,52 @@
         }
       }
     },
+    "Selection": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selezione"
+          }
+        }
+      }
+    },
+    "Settling In": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In consolidamento"
+          }
+        }
+      }
+    },
+    "Short title": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titolo breve"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostra"
+          }
+        }
+      }
+    },
+    "Show Answer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra risposta"
           }
         }
       }
@@ -1071,6 +3225,16 @@
         }
       }
     },
+    "Show Points": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra punti"
+          }
+        }
+      }
+    },
     "Show Selection in Source": {
       "localizations": {
         "it": {
@@ -1081,12 +3245,32 @@
         }
       }
     },
+    "Show all pages": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra tutte le pagine"
+          }
+        }
+      }
+    },
     "Show annotations": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostra le annotazioni"
+          }
+        }
+      }
+    },
+    "Show in Finder": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra nel Finder"
           }
         }
       }
@@ -1111,6 +3295,86 @@
         }
       }
     },
+    "Show the answer and tick what you covered – Space": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra la risposta e spunta quello che hai detto – Spazio"
+          }
+        }
+      }
+    },
+    "Shown after you finish answering.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si vede dopo che hai finito di rispondere."
+          }
+        }
+      }
+    },
+    "Shows the titles of the points. Counts as help. – H": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra i titoli dei punti. Conta come aiuto. – H"
+          }
+        }
+      }
+    },
+    "Shows the whole answer. Counts as help. – ⇧H": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra tutta la risposta. Conta come aiuto. – ⇧H"
+          }
+        }
+      }
+    },
+    "Size": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato"
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salta"
+          }
+        }
+      }
+    },
+    "Sky": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cielo"
+          }
+        }
+      }
+    },
+    "Solid": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solida"
+          }
+        }
+      }
+    },
     "Source": {
       "localizations": {
         "it": {
@@ -1131,6 +3395,36 @@
         }
       }
     },
+    "Start Over": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricomincia"
+          }
+        }
+      }
+    },
+    "Start Review": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizia il ripasso"
+          }
+        }
+      }
+    },
+    "Start with a small core and widen it as it becomes solid. “All Questions” is always there too.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parti da un nucleo piccolo e allargalo man mano che diventa solido. C’è sempre anche “Tutte le domande”."
+          }
+        }
+      }
+    },
     "Study": {
       "localizations": {
         "it": {
@@ -1147,6 +3441,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colori della sintassi, errori dove sono e anteprima dal vivo."
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo"
           }
         }
       }
@@ -1181,6 +3485,16 @@
         }
       }
     },
+    "The next one comes back %@.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prossima torna %@."
+          }
+        }
+      }
+    },
     "The preview shows the last version without errors.": {
       "localizations": {
         "it": {
@@ -1191,12 +3505,172 @@
         }
       }
     },
+    "There's nothing to review right now.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per ora non c’è niente da ripassare."
+          }
+        }
+      }
+    },
+    "This PDF can't be opened.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo PDF non si può aprire."
+          }
+        }
+      }
+    },
+    "This Session": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa sessione"
+          }
+        }
+      }
+    },
+    "This Week": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa settimana"
+          }
+        }
+      }
+    },
+    "This can't be undone.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non si può annullare."
+          }
+        }
+      }
+    },
+    "This file can't be read as review questions.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo file non contiene domande di ripasso leggibili."
+          }
+        }
+      }
+    },
     "This folder has no .typ files.": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "In questa cartella non ci sono file .typ."
+          }
+        }
+      }
+    },
+    "This folder has no Typst files, notebooks or review decks.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa cartella non ha file Typst, quaderni o ripassi."
+          }
+        }
+      }
+    },
+    "This notebook can't be read.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo quaderno non si può leggere."
+          }
+        }
+      }
+    },
+    "This question has no points yet. Edit it to list what a complete answer must cover.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa domanda non ha ancora punti. Modificala per elencare cosa deve dire una risposta completa."
+          }
+        }
+      }
+    },
+    "This review deck can't be read.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo ripasso non si può leggere."
+          }
+        }
+      }
+    },
+    "Tick All": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spunta tutti"
+          }
+        }
+      }
+    },
+    "Time": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo"
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titolo"
+          }
+        }
+      }
+    },
+    "To Redo": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da rifare"
+          }
+        }
+      }
+    },
+    "Traps and links to other topics, shown with the answer.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trappole e collegamenti ad altri argomenti, mostrati con la risposta."
+          }
+        }
+      }
+    },
+    "Try %lld": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentativo %lld"
           }
         }
       }
@@ -1221,6 +3695,26 @@
         }
       }
     },
+    "Type": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tastiera"
+          }
+        }
+      }
+    },
+    "Typst Preamble": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preambolo Typst"
+          }
+        }
+      }
+    },
     "Undo": {
       "localizations": {
         "it": {
@@ -1231,12 +3725,42 @@
         }
       }
     },
+    "Untitled": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senza titolo"
+          }
+        }
+      }
+    },
+    "Untitled Group": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppo senza nome"
+          }
+        }
+      }
+    },
     "Use Version on Disk": {
       "localizations": {
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Usa la versione sul disco"
+          }
+        }
+      }
+    },
+    "Use the Answer's Headings": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa i titoletti della risposta"
           }
         }
       }
@@ -1261,6 +3785,76 @@
         }
       }
     },
+    "What did you cover?": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa hai detto?"
+          }
+        }
+      }
+    },
+    "What the answer must say": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa deve dire la risposta"
+          }
+        }
+      }
+    },
+    "White": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bianco"
+          }
+        }
+      }
+    },
+    "Why": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perché"
+          }
+        }
+      }
+    },
+    "Why this group (optional)": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perché questo gruppo (facoltativo)"
+          }
+        }
+      }
+    },
+    "With Reservations": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con riserva"
+          }
+        }
+      }
+    },
+    "Write": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penna"
+          }
+        }
+      }
+    },
     "Write by hand with Apple Pencil": {
       "localizations": {
         "it": {
@@ -1277,6 +3871,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrivi a mano con il mouse o il trackpad"
+          }
+        }
+      }
+    },
+    "Write everything you remember: definitions, steps, formulas…": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi tutto quello che ricordi: definizioni, passaggi, formule…"
+          }
+        }
+      }
+    },
+    "Write the questions you want to answer from memory, with the points a complete answer must cover.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrivi le domande a cui vuoi rispondere a memoria, con i punti che una risposta completa deve toccare."
           }
         }
       }
@@ -1311,6 +3925,58 @@
         }
       }
     },
+    "You can add questions one by one, or import them from a folder of text files or a JSON file.": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puoi aggiungere le domande una a una, o importarle da una cartella di file di testo o da un file JSON."
+          }
+        }
+      }
+    },
+    "Your Answer": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tua risposta"
+          }
+        }
+      }
+    },
+    "in %lld days": {
+      "localizations": {
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "tra %lld giorno"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "tra %lld giorni"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "level %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "livello %@"
+          }
+        }
+      }
+    },
     "line %lld": {
       "localizations": {
         "it": {
@@ -1327,6 +3993,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "riga %lld:%lld"
+          }
+        }
+      }
+    },
+    "of %lld solid in %@": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "su %1$lld solide in %2$@"
+          }
+        }
+      }
+    },
+    "today": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "oggi"
+          }
+        }
+      }
+    },
+    "tomorrow": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "domani"
+          }
+        }
+      }
+    },
+    "yesterday": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ieri"
+          }
+        }
+      }
+    },
+    "§ in the notes": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "§ negli appunti"
           }
         }
       }

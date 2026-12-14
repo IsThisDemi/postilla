@@ -66,8 +66,8 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
     var onErase: ((Int, CGPoint) -> Void)?
     private(set) var isDrawing = false
 
-    private var ink: [InkAnnotation] = []
-    private var placements: [String: InkPlacement] = [:]
+    /// The handwriting of each page, in page points (y down).
+    private var drawingForPage: (Int) -> PKDrawing = { _ in PKDrawing() }
     private var overlays: [ObjectIdentifier: InkPageOverlay] = [:]
     private var canvases: [InkCanvasView] { overlays.values.map(\.canvas) }
     private weak var pdfView: PDFView?
@@ -79,16 +79,22 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
     private var originatedHere: Set<Int> = []
 
     func update(view: PDFView, ink: [InkAnnotation], placements: [String: InkPlacement]) {
+        var hasher = Hasher()
+        hasher.combine(ink)
+        hasher.combine(placements)
+        update(view: view, revision: hasher.finalize()) { InkLayout.pageDrawing(page: $0, ink: ink, placements: placements) }
+    }
+
+    /// Shows `drawing(page)` on every page; `revision` changes when any of them does.
+    func update(view: PDFView, revision: Int, drawing: @escaping (Int) -> PKDrawing) {
         if pdfView !== view {
             NotificationCenter.default.addObserver(self, selector: #selector(scaleChanged), name: .PDFViewScaleChanged, object: view)
         }
         pdfView = view
-        self.ink = ink
-        self.placements = placements
+        drawingForPage = drawing
         var hasher = Hasher()
         hasher.combine(view.document.map(ObjectIdentifier.init))
-        hasher.combine(ink)
-        hasher.combine(placements)
+        hasher.combine(revision)
         let s = hasher.finalize()
         guard s != signature else { return }
         signature = s
@@ -219,7 +225,7 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
 
     private func render(_ canvas: InkCanvasView) {
         guard let s = scale(for: canvas) else { return }
-        let drawing = InkLayout.pageDrawing(page: canvas.pageIndex, ink: ink, placements: placements)
+        let drawing = drawingForPage(canvas.pageIndex)
         let scaled = drawing.transformed(using: CGAffineTransform(scaleX: s, y: s))
         canvas.rendered = scaled
         applying = true

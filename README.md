@@ -14,6 +14,7 @@
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/IsThisDemi/postilla?label=download&color=1e4e79" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/iPadOS-17%2B-1e4e79" alt="iPadOS 17+">
   <img src="https://img.shields.io/badge/macOS-14%2B-1e4e79" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/watchOS-10%2B-1e4e79" alt="watchOS 10+">
   <img src="https://img.shields.io/badge/Typst-0.15.1-239dad" alt="Typst 0.15.1">
 </p>
 
@@ -83,8 +84,14 @@ Postilla tells you, so nothing silently ends up in the wrong place.
   keep forgetting. Answers can be written in Typst, formulas included.
   Questions can be imported from a folder of text files or from JSON, and
   edited in the app.
-- 🖥️ **iPad and Mac.** One app for both, with study, split and source views,
-  plus light and dark appearance.
+- ⌚️ **On your Apple Watch.** Send a document from the iPhone and read it on
+  the watch as real text, not as a shrunken PDF: paragraphs wrap to the
+  screen, formulas keep their fractions and indices, boxes and tables stay
+  readable. Turn the Digital Crown to read, jump from the contents, and the
+  watch opens where you stopped. Edit the source and the watch gets the new
+  version.
+- 🖥️ **iPad, iPhone and Mac.** One app for all of them, with study, split and
+  source views, plus light and dark appearance.
 - 🔒 **Your files stay yours.** No account, no cloud, no tracking.
   - Your `.typ` files are never modified.
   - Annotations are saved in a small `<name>.postilla.json` file next to each
@@ -113,6 +120,14 @@ Postilla tells you, so nothing silently ends up in the wrong place.
     <td width="50%"><img src="docs/notebook.jpg" alt="A handwritten notebook with the pages panel"><br><sub><b>Notebooks.</b> Lined, grid or dotted paper, with every page one tap away.</sub></td>
   </tr>
 </table>
+
+### Apple Watch
+
+<p align="center">
+  <img src="docs/watch.jpg" width="760" alt="A Typst document on Apple Watch: a formula with a fraction, an image with its caption, and the contents">
+</p>
+
+<p align="center"><sub>The same document as text on the watch: a displayed formula, a figure with its caption, and the contents with the section you're reading.</sub></p>
 
 ### iPad
 
@@ -148,6 +163,10 @@ Grab the latest build from the [Releases](../../releases/latest) page.
 2. The app isn't notarized, so the first time you open it, right-click it and
    choose **Open**. You can also run
    `xattr -dr com.apple.quarantine /Applications/Postilla.app`.
+
+**iPhone and Apple Watch:** build from source with Xcode (see
+[Build from source](#build-from-source)) and run `PostillaIOS` on your iPhone:
+the watch app is installed with it. AltStore can't install watch apps.
 
 Postilla is available in English and Italian and follows your device language.
 
@@ -192,6 +211,13 @@ must cover, answer from memory on a blank sheet, by hand or with the
 keyboard, and tick what you covered. Postilla schedules each question
 again after 1, 3, 7, 14 or 30 days.
 
+### Can I read my Typst notes on an Apple Watch?
+Yes. In Postilla on the iPhone, touch and hold a document and choose
+**Show on Apple Watch**. The iPhone compiles it and sends it as text, laid out
+for the small screen, with formulas, tables and images; the watch never
+shows rasterized pages. Edits are sent again a few seconds after you make
+them.
+
 ### Does it work with LaTeX?
 No, Postilla compiles Typst only. It also opens plain PDFs inside its
 handwritten notebooks, to write on their pages.
@@ -212,6 +238,12 @@ handwritten notebooks, to write on their pages.
   per page and the PDFs it uses; a review deck is a single `.review.json` file
   with the questions and your progress. The review schedule is in
   [`ReviewScheduler.swift`](Sources/Review/ReviewScheduler.swift).
+- **The watch.** The watch can't run the compiler: the iPhone compiles the
+  document and turns it into blocks of styled text with the engine of
+  [Lectern](https://github.com/IsThisDemi/lectern), a terminal reader for
+  Typst. Those blocks go to the watch as a small JSON file through Watch
+  Connectivity, see [`WatchSync.swift`](Sources/App/WatchSync.swift) and
+  [`Watch/`](Watch).
 - **The compiler.** Typst is compiled to a static library
   ([`TypstBridge/`](TypstBridge)) with a small C interface. It keeps an
   incremental cache between compiles, which is why the preview updates so
@@ -229,7 +261,7 @@ rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
 
 ./TypstBridge/build-xcframework.sh   # builds the Typst library (~3 min the first time)
 xcodegen generate                     # creates Postilla.xcodeproj
-open Postilla.xcodeproj                # run PostillaIOS or PostillaMac
+open Postilla.xcodeproj                # run PostillaIOS (with the watch app) or PostillaMac
 ```
 
 To build the unsigned `.ipa` for AltStore, run `./make-ipa.sh`. The file is
@@ -258,7 +290,8 @@ xcodebuild test -project Postilla.xcodeproj -scheme PostillaTests -destination '
 
 | Path | What's inside |
 | --- | --- |
-| `Sources/` | The SwiftUI app, shared by iPad and Mac |
+| `Sources/` | The SwiftUI app, shared by iPhone, iPad and Mac |
+| `Watch/` | The Apple Watch app, which reads the documents the iPhone sends |
 | `Tests/` | Unit and end-to-end tests |
 | `TypstBridge/` | The Typst compiler as a Rust library with a C interface |
 | `spike/` | A Python prototype of the anchoring engine, with a sample document (`python spike/demo.py`) |

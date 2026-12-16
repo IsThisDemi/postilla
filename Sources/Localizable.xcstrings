@@ -2475,6 +2475,16 @@
         }
       }
     },
+    "On Apple Watch": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su Apple Watch"
+          }
+        }
+      }
+    },
     "Only this is shown while you answer.": {
       "localizations": {
         "it": {
@@ -2945,6 +2955,16 @@
         }
       }
     },
+    "Remove from Apple Watch": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Togli da Apple Watch"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "it": {
@@ -3281,6 +3301,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostra nel sorgente"
+          }
+        }
+      }
+    },
+    "Show on Apple Watch": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra su Apple Watch"
           }
         }
       }

@@ -18,6 +18,8 @@ serde_json = "1"
 flate2 = "1"
 tar = "0.4.46"
 typst-ide = "=0.15.1"
+# Turns the compiled document into blocks of text for the Apple Watch.
+lectern = { git = "https://github.com/IsThisDemi/lectern", rev = "e61a1fe", default-features = false, features = ["json"] }
 
 [profile.release]
 opt-level = 3

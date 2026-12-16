@@ -112,6 +112,20 @@ final class TypstEngine: @unchecked Sendable {
         }
     }
 
+    /// The last document compiled without errors as blocks of styled text,
+    /// in the format the Apple Watch reads (JSON).
+    func readingJSON() async -> Data? {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                guard let json = typst_bridge_reading_json(self.handle) else {
+                    return continuation.resume(returning: nil)
+                }
+                defer { typst_bridge_string_free(json) }
+                continuation.resume(returning: Data(String(cString: json).utf8))
+            }
+        }
+    }
+
     private func compileNow(_ text: String) -> TypstResult {
         guard let output = typst_bridge_compile(handle, text) else {
             return TypstResult(pdf: nil, diagnostics: [], elapsedMs: 0)

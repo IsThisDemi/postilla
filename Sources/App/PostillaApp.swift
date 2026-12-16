@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 @main
 struct PostillaApp: App {
     @StateObject private var workspace = Workspace()
+    @StateObject private var watch = WatchSync.shared
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS) && DEBUG
     @NSApplicationDelegateAdaptor(SnapshotDelegate.self) private var snapshot
@@ -15,6 +16,19 @@ struct PostillaApp: App {
                 .environmentObject(workspace)
                 .onChange(of: scenePhase) { _, phase in
                     if phase != .active { workspace.saveAll() }
+                    if phase == .active { watch.refresh(workspace) }
+                }
+                .onReceive(watch.$isAvailable) { available in
+                    guard available else { return }
+                    #if DEBUG
+                    // Only for testing during development: `-watchFile <relative path>`
+                    // shows that document on the watch.
+                    if let path = UserDefaults.standard.string(forKey: "watchFile"), !watch.contains(path),
+                       let url = workspace.files.first(where: { workspace.relativePath($0) == path }) {
+                        watch.toggle(url, in: workspace)
+                    }
+                    #endif
+                    watch.refresh(workspace)
                 }
         }
         #if os(macOS)
@@ -31,6 +45,7 @@ struct PostillaApp: App {
 
 struct RootView: View {
     @EnvironmentObject private var workspace: Workspace
+    @ObservedObject private var watch = WatchSync.shared
     @State private var pickingFolder = false
     @State private var creatingNotebook = false
     @State private var creatingDeck = false
@@ -147,9 +162,11 @@ struct RootView: View {
                                 symbol: "doc.richtext", tint: .accentColor,
                                 name: url.deletingPathExtension().lastPathComponent,
                                 folder: subfolder(of: url),
-                                details: workspace.details[url]
+                                details: workspace.details[url],
+                                onWatch: watch.isAvailable && watch.contains(workspace.relativePath(url))
                             )
                             .tag(WorkspaceItem.document(url))
+                            .contextMenu { documentMenu(url) }
                         }
                     } header: {
                         Label(folder.lastPathComponent, systemImage: "folder")
@@ -225,6 +242,19 @@ struct RootView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func documentMenu(_ url: URL) -> some View {
+        if watch.isAvailable {
+            if watch.contains(workspace.relativePath(url)) {
+                Button("Remove from Apple Watch", systemImage: "applewatch.slash") { watch.toggle(url, in: workspace) }
+            } else {
+                Button("Show on Apple Watch", systemImage: "applewatch") { watch.toggle(url, in: workspace) }
+            }
+            Divider()
+        }
+        itemMenu(.document(url))
     }
 
     @ViewBuilder
@@ -330,6 +360,7 @@ private struct FileRow: View {
     let name: String
     let folder: String?
     let details: Workspace.FileDetails?
+    var onWatch = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -354,6 +385,12 @@ private struct FileRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
+            if onWatch {
+                Image(systemName: "applewatch")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("On Apple Watch")
+            }
             if let count = details?.annotations, count > 0 {
                 Text(count, format: .number)
                     .font(.caption2.weight(.semibold))

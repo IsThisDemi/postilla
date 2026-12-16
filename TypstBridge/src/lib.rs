@@ -517,6 +517,25 @@ fn glyph_in_frame(
     }
 }
 
+// ------------------------------------------------------------------ reading
+
+/// The last document compiled without errors as text for small screens
+/// (paragraphs, formulas, tables, images), in the JSON format of
+/// `lectern::json`. NULL if nothing compiled yet. Free with
+/// typst_bridge_string_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_reading_json(compiler: *const Compiler) -> *mut c_char {
+    let Some(compiler) = (unsafe { compiler.as_ref() }) else { return std::ptr::null_mut() };
+    let json = catch_unwind(AssertUnwindSafe(|| {
+        let document = compiler.document.as_ref()?;
+        Some(lectern::json::export(&lectern::extract(document)))
+    }));
+    match json.ok().flatten().and_then(|j| CString::new(j).ok()) {
+        Some(c) => c.into_raw(),
+        None => std::ptr::null_mut(),
+    }
+}
+
 // ------------------------------------------------------------------ packages
 
 /// Sets the package folders: a JSON array of absolute paths, in order of

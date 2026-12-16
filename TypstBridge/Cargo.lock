@@ -1213,6 +1213,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lectern"
+version = "0.1.0"
+source = "git+https://github.com/IsThisDemi/lectern?rev=e61a1fe#e61a1fe81c54d9907dce8f0182810f040e1bd932"
+dependencies = [
+ "image",
+ "serde_json",
+ "typst",
+ "typst-layout",
+ "unicode-segmentation",
+ "unicode-width",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2692,6 +2705,7 @@ version = "0.1.0"
 dependencies = [
  "comemo",
  "flate2",
+ "lectern",
  "serde",
  "serde_json",
  "tar",
@@ -2808,6 +2822,12 @@ name = "unicode-vo"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1d386ff53b415b7fe27b50bb44679e2cc4660272694b7b6f3326d8480823a94"
+
+[[package]]
+name = "unicode-width"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "unsafe-libyaml"

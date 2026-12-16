@@ -27,6 +27,11 @@ int64_t typst_bridge_jump_from_click(const TypstCompiler *compiler, size_t page,
 // JSON array [page, x, y, ...]. Free with typst_bridge_string_free.
 char *typst_bridge_jump_from_cursor(const TypstCompiler *compiler, size_t utf16_offset);
 
+// The last document compiled without errors as blocks of styled text, for
+// the Apple Watch (JSON, see lectern::json). NULL if nothing compiled yet.
+// Free with typst_bridge_string_free.
+char *typst_bridge_reading_json(const TypstCompiler *compiler);
+
 // Packages. The bridge never uses the network: the app downloads missing
 // packages and installs them. Folders: JSON array of absolute paths, in order
 // of priority; downloaded packages go into the first one.

@@ -158,6 +158,9 @@ final class DocumentSession: ObservableObject, Identifiable {
             #endif
         }
         isCompiling = false
+        if newPDF != nil {
+            WatchSync.shared.documentCompiled(self, path: relativePath)
+        }
         if !result.missingPackages.isEmpty {
             fetchPackages(result.missingPackages)
         }
@@ -165,6 +168,17 @@ final class DocumentSession: ObservableObject, Identifiable {
             pendingCompile = false
             compileNow()
         }
+    }
+
+    /// The document as the Apple Watch reads it (see `WatchSync`).
+    func readingJSON() async -> Data? {
+        await engine?.readingJSON()
+    }
+
+    private var relativePath: String {
+        let base = root.standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        return path.hasPrefix(base + "/") ? String(path.dropFirst(base.count + 1)) : url.lastPathComponent
     }
 
     // MARK: - Packages

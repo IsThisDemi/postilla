@@ -14,7 +14,8 @@ settings:
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
-# Same sources (Sources/) for iPad and Mac. The Typst compiler is bundled
+# Same sources (Sources/) for iPhone, iPad and Mac; the Apple Watch app
+# (Watch/) reads the documents the iPhone sends it. The Typst compiler is bundled
 # as a static library (Frameworks/TypstBridge.xcframework, see TypstBridge/).
 targets:
   PostillaIOS:
@@ -26,6 +27,7 @@ targets:
       - framework: Frameworks/TypstBridge.xcframework
         embed: false
       - sdk: PDFKit.framework
+      - target: PostillaWatch
     settings:
       PRODUCT_NAME: Postilla
       PRODUCT_BUNDLE_IDENTIFIER: app.postilla.ios
@@ -34,9 +36,25 @@ targets:
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_UISupportsDocumentBrowser: NO
       INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-      TARGETED_DEVICE_FAMILY: "2"   # iPad only
+      INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      TARGETED_DEVICE_FAMILY: "1,2"   # iPhone (for the Apple Watch) and iPad
       # The Typst library only has an arm64 simulator slice.
       EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+
+  # Reads on the Apple Watch the documents sent from the iPhone.
+  PostillaWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources: [Watch]
+    settings:
+      PRODUCT_NAME: Postilla
+      PRODUCT_BUNDLE_IDENTIFIER: app.postilla.ios.watchkitapp
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Postilla
+      INFOPLIST_KEY_WKCompanionAppBundleIdentifier: app.postilla.ios
+      INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
+      SKIP_INSTALL: YES
 
   PostillaMac:
     type: application

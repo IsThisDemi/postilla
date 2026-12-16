@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/IsThisDemi/postilla?label=download&color=1e4e79" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/iPadOS-17%2B-1e4e79" alt="iPadOS 17+">
+  <img src="https://img.shields.io/badge/iOS%20%26%20iPadOS-17%2B-1e4e79" alt="iOS and iPadOS 17+">
   <img src="https://img.shields.io/badge/macOS-14%2B-1e4e79" alt="macOS 14+">
   <img src="https://img.shields.io/badge/watchOS-10%2B-1e4e79" alt="watchOS 10+">
   <img src="https://img.shields.io/badge/Typst-0.15.1-239dad" alt="Typst 0.15.1">
@@ -150,7 +150,7 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 
 Grab the latest build from the [Releases](../../releases/latest) page.
 
-**iPad (iPadOS 17 or later):** `Postilla.ipa`
+**iPhone and iPad (iOS and iPadOS 17 or later):** `Postilla.ipa`
 
 1. Install [AltStore](https://altstore.io).
 2. Open `Postilla.ipa` with AltStore. It signs the app with your free Apple ID.
@@ -164,9 +164,10 @@ Grab the latest build from the [Releases](../../releases/latest) page.
    choose **Open**. You can also run
    `xattr -dr com.apple.quarantine /Applications/Postilla.app`.
 
-**iPhone and Apple Watch:** build from source with Xcode (see
-[Build from source](#build-from-source)) and run `PostillaIOS` on your iPhone:
-the watch app is installed with it. AltStore can't install watch apps.
+**Apple Watch (watchOS 10 or later):** the watch app is inside `Postilla.ipa`,
+but AltStore can't install watch apps. Sign and install the `.ipa` with Xcode
+tools instead, or build from source (see [Build from source](#build-from-source))
+and run `PostillaIOS` on your iPhone: the watch app is installed with it.
 
 Postilla is available in English and Italian and follows your device language.
 

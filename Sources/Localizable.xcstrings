@@ -1665,6 +1665,16 @@
         }
       }
     },
+    "Highlighter Color": {
+      "localizations": {
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colore dell’evidenziatore"
+          }
+        }
+      }
+    },
     "Highlighter on: select text to highlight it in %@": {
       "localizations": {
         "it": {

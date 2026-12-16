@@ -196,6 +196,14 @@ struct DocumentView: View {
             }
             .animation(.snappy(duration: 0.2), value: drawing)
             #endif
+            .overlay(alignment: .bottom) {
+                // While the highlighter is on, its colors stay at hand.
+                if highlighting && layout != .source {
+                    HighlighterPalette(color: $activeColor)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: highlighting)
             .overlay(alignment: .top) {
                 if searching { searchBar }
             }
@@ -413,8 +421,9 @@ struct DocumentView: View {
         }
     }
 
-    /// One tap turns the highlighter on or off; holding it (or clicking the
-    /// arrow on Mac) picks the color, and turns it on.
+    /// One tap turns the highlighter on or off; while it is on, the colors
+    /// float above the page. Holding it (or clicking the arrow on Mac) also
+    /// picks the color, and turns it on.
     private var highlighterMenu: some View {
         Menu {
             Picker("Color", selection: Binding(get: { activeColor }, set: { activeColor = $0; highlighting = true })) {
@@ -824,6 +833,30 @@ struct PDFFile: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
+    }
+}
+
+/// The highlighter's colors, floating above the page while it is on.
+struct HighlighterPalette: View {
+    @Binding var color: HighlightColor
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "highlighter")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            HighlightColorDots(selected: color, size: 26) { color = $0 }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.primary.opacity(0.08)))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        .padding(.bottom, 18)
+        .animation(.snappy(duration: 0.15), value: color)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Highlighter Color"))
     }
 }
 

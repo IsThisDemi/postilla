@@ -120,6 +120,11 @@ final class MacInkInputView: NSView {
     private var page: PDFPage?
     private var pageIndex = 0
     private var points: [CGPoint] = []
+    /// Keeping the pointer still at the end of a stroke makes it a straight
+    /// line (see `StraightLine`); until release, dragging places its end.
+    private var isStraight = false
+    private var still = CGPoint.zero
+    private var hold: DispatchWorkItem?
 
     override var isFlipped: Bool { pdfView?.isFlipped ?? false }
 
@@ -140,7 +145,7 @@ final class MacInkInputView: NSView {
         self.page = page
         pageIndex = document.index(for: page)
         points = [topDown(location, on: page)]
-        if tool.kind == .eraser { onErase?(pageIndex, points[0]) }
+        if tool.kind == .eraser { onErase?(pageIndex, points[0]) } else { waitForHold(at: event.locationInWindow) }
         needsDisplay = true
     }
 
@@ -151,19 +156,56 @@ final class MacInkInputView: NSView {
             onErase?(pageIndex, point)
             return
         }
+        if isStraight, let first = points.first {
+            points = [first, StraightLine.snapped(point, from: first)]
+            needsDisplay = true
+            return
+        }
+        let onScreen = event.locationInWindow
+        if hypot(onScreen.x - still.x, onScreen.y - still.y) > StraightLine.stillness { waitForHold(at: onScreen) }
         // Skip points closer than half a point: they only add noise.
         if let last = points.last, hypot(point.x - last.x, point.y - last.y) < 0.5 { return }
         points.append(point)
         needsDisplay = true
     }
 
+    private func waitForHold(at onScreen: CGPoint) {
+        still = onScreen
+        hold?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.straighten() }
+        hold = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + StraightLine.holdDuration, execute: work)
+    }
+
+    /// The pointer stayed still: the stroke becomes a line.
+    private func straighten() {
+        guard page != nil, !isStraight, let first = points.first, let last = points.last else { return }
+        let zoom = pdfView?.scaleFactor ?? 1
+        guard hypot(last.x - first.x, last.y - first.y) * zoom >= StraightLine.minimumLength else { return }
+        isStraight = true
+        points = [first, StraightLine.snapped(last, from: first)]
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        needsDisplay = true
+    }
+
     override func mouseUp(with event: NSEvent) {
         defer { cancel() }
+        if isStraight, let a = points.first, let b = points.last {
+            // Evenly spaced points keep the ink even along the line.
+            let count = max(2, Int(hypot(b.x - a.x, b.y - a.y) / 2) + 1)
+            points = (0..<count).map { i in
+                let t = CGFloat(i) / CGFloat(count - 1)
+                return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+            }
+        }
         guard page != nil, let stroke = tool.stroke(through: points) else { return }
         onStroke?(pageIndex, stroke)
     }
 
     private func cancel() {
+        hold?.cancel()
+        hold = nil
+        isStraight = false
         page = nil
         points = []
         needsDisplay = true

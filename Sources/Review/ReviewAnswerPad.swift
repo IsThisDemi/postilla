@@ -231,6 +231,8 @@ private struct PadCanvas: UIViewRepresentable {
         #endif
         canvas.delegate = context.coordinator
         canvas.drawing = drawing
+        // Holding the pen still at the end of a stroke makes it a straight line.
+        context.coordinator.straightLine = StraightLineAssist(canvas: canvas, host: canvas)
         return canvas
     }
 
@@ -246,6 +248,7 @@ private struct PadCanvas: UIViewRepresentable {
 
     final class Coordinator: NSObject, PKCanvasViewDelegate {
         var parent: PadCanvas
+        var straightLine: StraightLineAssist?
         init(_ parent: PadCanvas) { self.parent = parent }
 
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {

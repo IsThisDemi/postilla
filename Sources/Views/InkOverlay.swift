@@ -24,6 +24,8 @@ final class InkCanvasView: PKCanvasView {
 /// draws the strokes with all the pixels the screen shows.
 final class InkPageOverlay: UIView {
     let canvas = InkCanvasView()
+    /// Holding the pen still at the end of a stroke makes it a straight line.
+    var straightLine: StraightLineAssist?
     /// How much the page is enlarged on screen.
     var zoom: CGFloat = 1 {
         didSet { if abs(zoom - oldValue) > 0.01 { setNeedsLayout() } }
@@ -189,6 +191,9 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
         eraser.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
         #endif
         canvas.addGestureRecognizer(eraser)
+        let straightLine = StraightLineAssist(canvas: canvas, host: overlay)
+        straightLine.isEnabled = { [weak self] in self?.isDrawing ?? false }
+        overlay.straightLine = straightLine
         overlays[key] = overlay
         render(canvas)
         DispatchQueue.main.async { [weak self, weak overlay] in

@@ -43,7 +43,8 @@ Postilla tells you, so nothing silently ends up in the wrong place.
 - ✍️ **Apple Pencil, for real.** Pen, pencil, highlighter, eraser and lasso,
   right on the page. Circle a formula, underline a definition, draw an arrow in
   the margin: each mark attaches to its line of text and follows it, and
-  stays sharp when you zoom in. On Mac,
+  stays sharp when you zoom in. Hold the pen still at the end of a stroke and
+  it becomes a straight line. On Mac,
   write with the mouse or trackpad using a pen, a marker and an eraser.
 - 🖍️ **Highlights and notes.** Turn on the highlighter and every selection
   is colored right away; on iPad just sweep the Apple Pencil over the text.

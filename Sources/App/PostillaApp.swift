@@ -53,7 +53,8 @@ struct RootView: View {
     @State private var deleting: WorkspaceItem?
     #if DEBUG
     @State private var columns: NavigationSplitViewVisibility =
-        UserDefaults.standard.bool(forKey: "hideSidebar") ? .detailOnly : .automatic
+        UserDefaults.standard.bool(forKey: "hideSidebar") ? .detailOnly
+            : UserDefaults.standard.bool(forKey: "showSidebar") ? .doubleColumn : .automatic
     #else
     @State private var columns: NavigationSplitViewVisibility = .automatic
     #endif
@@ -67,6 +68,7 @@ struct RootView: View {
         NavigationSplitView(columnVisibility: $columns) {
             sidebar
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+                .modifier(OwnSidebarToggle(active: workspace.session != nil || workspace.notebook != nil))
         } detail: {
             detail
                 .environment(\.toggleSidebar) {
@@ -470,6 +472,25 @@ private struct WelcomeView: View {
                 }
             }
         }
+    }
+}
+
+/// Documents and notebooks put their own sidebar button in the toolbar (the
+/// inspector hides the system one), so the system button in the sidebar goes:
+/// otherwise, with the sidebar open, there are two.
+private struct OwnSidebarToggle: ViewModifier {
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if active {
+            content.toolbar(removing: .sidebarToggle)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 

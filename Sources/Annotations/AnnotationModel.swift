@@ -237,6 +237,62 @@ struct AnnotationFile: Codable {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         try encoder.encode(self).write(to: Self.url(for: document), options: .atomic)
     }
+
+    /// When the file was last written, by this app or another (Lectern, or
+    /// Postilla on another device); nil if there is no file.
+    static func modificationDate(for document: URL) -> Date? {
+        (try? url(for: document).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// The file as it is on disk; nil if it is missing or can't be read right
+    /// now (another app may be writing it).
+    static func loadIfPresent(for document: URL) -> AnnotationFile? {
+        guard let data = try? Data(contentsOf: url(for: document)) else { return nil }
+        return try? JSONDecoder().decode(AnnotationFile.self, from: data)
+    }
+
+    /// Joins the changes made here (`mine`) with those another app saved
+    /// (`theirs`) since both started from `base`. Each side keeps what it
+    /// added, removed or changed; when both changed the same annotation,
+    /// the change made here wins.
+    static func merged(base: AnnotationFile, mine: AnnotationFile, theirs: AnnotationFile) -> AnnotationFile {
+        AnnotationFile(
+            annotations: merge(base.annotations, mine.annotations, theirs.annotations) { $0.hasSameContent(as: $1) },
+            ink: merge(base.ink, mine.ink, theirs.ink) { $0 == $1 }
+        )
+    }
+
+    private static func merge<T: Identifiable>(_ base: [T], _ mine: [T], _ theirs: [T], same: (T, T) -> Bool) -> [T] where T.ID == String {
+        let old = Dictionary(base.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ours = Dictionary(mine.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let theirIDs = Set(theirs.map(\.id))
+        var out: [T] = []
+        for item in theirs {
+            if let my = ours[item.id] {
+                // On both sides: the version changed here, if it was.
+                if let before = old[item.id], same(my, before) { out.append(item) } else { out.append(my) }
+            } else if let before = old[item.id], same(item, before) {
+                // Removed here.
+                continue
+            } else {
+                // Added there (or changed there after it was removed here).
+                out.append(item)
+            }
+        }
+        for my in mine where !theirIDs.contains(my.id) {
+            // Added here; or removed there, unless it was changed here.
+            if let before = old[my.id], same(my, before) { continue }
+            out.append(my)
+        }
+        return out
+    }
+}
+
+extension StudyAnnotation {
+    /// The same highlight or note: where it was last found doesn't count.
+    func hasSameContent(as other: StudyAnnotation) -> Bool {
+        kind == other.kind && color == other.color && anchor == other.anchor && body == other.body
+    }
 }
 
 /// Colors written as "#RRGGBB".

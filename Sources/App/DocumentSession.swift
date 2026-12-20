@@ -65,6 +65,10 @@ final class DocumentSession: ObservableObject, Identifiable {
     private var savedModificationDate: Date?
     private var pendingCompile = false
     private var lineCache: [Int: [InkLayout.Line]] = [:]
+    /// The annotation file as last read or written, and when: changes made
+    /// meanwhile by another app (Lectern) are merged, not overwritten.
+    private var annotationBase = AnnotationFile()
+    private var annotationDate: Date?
 
     init(url: URL, root: URL) {
         self.url = url
@@ -78,6 +82,8 @@ final class DocumentSession: ObservableObject, Identifiable {
         let stored = AnnotationFile.load(for: url)
         annotations = stored.annotations
         ink = stored.ink
+        annotationBase = stored
+        annotationDate = AnnotationFile.modificationDate(for: url)
         compileNow()
         startWatching()
     }
@@ -272,6 +278,7 @@ final class DocumentSession: ObservableObject, Identifiable {
     }
 
     private func checkExternalChanges() {
+        checkExternalAnnotations()
         guard let date = Self.modificationDate(of: url), date != savedModificationDate else { return }
         guard let disk = try? String(contentsOf: url, encoding: .utf8) else { return }
         savedModificationDate = date
@@ -285,6 +292,37 @@ final class DocumentSession: ObservableObject, Identifiable {
         }
         // Included files or images may have changed too.
         compileNow()
+    }
+
+    /// Highlights, notes or handwriting changed by another app: shown right
+    /// away, merged with anything changed here in the meantime.
+    private func checkExternalAnnotations() {
+        guard let date = AnnotationFile.modificationDate(for: url), date != annotationDate,
+              let disk = AnnotationFile.loadIfPresent(for: url) else { return }
+        let mine = AnnotationFile(annotations: annotations, ink: ink)
+        let merged = AnnotationFile.merged(base: annotationBase, mine: mine, theirs: disk)
+        annotationBase = disk
+        annotationDate = date
+        adopt(merged)
+        // The undo stack holds snapshots from before: undoing them would drop
+        // what the other app did.
+        undoManager?.removeAllActions(withTarget: self)
+        undoRevision &+= 1
+    }
+
+    /// Shows these annotations and handwriting instead of the current ones.
+    private func adopt(_ file: AnnotationFile) {
+        annotations = file.annotations
+        ink = file.ink
+        let ids = Set(annotations.map(\.id))
+        // Every anchor again: the other app may have moved one (a highlight
+        // trimmed by a new one keeps its id).
+        resolutions = Dictionary(annotations.map { ($0.id, AnchorEngine.resolve($0.anchor, in: pageTexts)) },
+                                 uniquingKeysWith: { first, _ in first })
+        if let pdf {
+            inkPlacements = InkLayout.placements(for: ink, in: pdf, texts: pageTexts)
+        }
+        if let id = selectedAnnotationID, !ids.contains(id) { selectedAnnotationID = nil }
     }
 
     /// Discards the changes in the app and uses the version on disk.
@@ -539,8 +577,17 @@ final class DocumentSession: ObservableObject, Identifiable {
                 annotations[i].resolvedPage = r.page
             }
         }
+        var file = AnnotationFile(annotations: annotations, ink: ink)
+        // Another app saved since this one last looked: keep its changes too.
+        if let date = AnnotationFile.modificationDate(for: url), date != annotationDate,
+           let disk = AnnotationFile.loadIfPresent(for: url) {
+            file = AnnotationFile.merged(base: annotationBase, mine: file, theirs: disk)
+            adopt(file)
+        }
         do {
-            try AnnotationFile(annotations: annotations, ink: ink).save(for: url)
+            try file.save(for: url)
+            annotationBase = file
+            annotationDate = AnnotationFile.modificationDate(for: url)
         } catch {
             loadError = String(localized: "Annotations not saved: \(error.localizedDescription)")
         }

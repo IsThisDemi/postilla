@@ -67,4 +67,46 @@ final class AnnotationFileTests: XCTestCase {
         XCTAssertTrue(text.contains("\"page_hint\""))
         XCTAssertTrue(text.contains("\"created_at\""))
     }
+
+    func testMergeKeepsWhatEachSideChanged() {
+        let anchor = sampleAnchor()
+        let a = StudyAnnotation(kind: .highlight, color: .yellow, anchor: anchor)
+        let b = StudyAnnotation(kind: .highlight, color: .green, anchor: anchor)
+        let c = StudyAnnotation(kind: .highlight, color: .blue, anchor: anchor)
+        let base = AnnotationFile(annotations: [a, b, c])
+
+        // Here: a recolored, c removed, d added.
+        var a2 = a
+        a2.color = .pink
+        let d = StudyAnnotation(kind: .note, color: .orange, anchor: anchor, body: "mine")
+        let mine = AnnotationFile(annotations: [a2, b, d])
+        // The other app: a note on b, e added. Where c was found doesn't count as a change.
+        var b2 = b
+        b2.body = "theirs"
+        b2.kind = .note
+        var c2 = c
+        c2.resolvedPage = 3
+        let e = StudyAnnotation(kind: .highlight, color: .purple, anchor: anchor)
+        let theirs = AnnotationFile(annotations: [a, b2, c2, e])
+
+        let merged = AnnotationFile.merged(base: base, mine: mine, theirs: theirs)
+        XCTAssertEqual(merged.annotations.map(\.id), [a.id, b.id, e.id, d.id])
+        XCTAssertEqual(merged.annotations[0].color, .pink)
+        XCTAssertEqual(merged.annotations[1].body, "theirs")
+    }
+
+    func testMergeWhenBothChangedTheSameAnnotation() {
+        let anchor = sampleAnchor()
+        let a = StudyAnnotation(kind: .highlight, color: .yellow, anchor: anchor)
+        let b = StudyAnnotation(kind: .highlight, color: .green, anchor: anchor)
+        var mineA = a
+        mineA.color = .pink
+        var theirA = a
+        theirA.color = .blue
+        // Removed there and untouched here: gone. Changed on both sides: this side wins.
+        let merged = AnnotationFile.merged(base: AnnotationFile(annotations: [a, b]),
+                                           mine: AnnotationFile(annotations: [mineA, b]),
+                                           theirs: AnnotationFile(annotations: [theirA]))
+        XCTAssertEqual(merged.annotations.map(\.color), [.pink])
+    }
 }

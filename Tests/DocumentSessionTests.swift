@@ -183,6 +183,32 @@ final class DocumentSessionTests: XCTestCase {
         Set(session.annotations.map { "\($0.color.rawValue) \($0.anchor.text)\($0.hasNote ? " +note" : "")" })
     }
 
+    /// Another app (Lectern in a terminal) writes the same annotation file
+    /// while the document is open here: nothing is lost on either side.
+    func testAnnotationsSavedByAnotherAppAreKept() async throws {
+        let (project, session) = try await openSession()
+        session.annotate(selection: try selection("Neither test alone is safe.", in: session), kind: .highlight, color: .yellow)
+
+        // The other app adds a note, then this one adds a highlight before noticing.
+        var other = AnnotationFile.load(for: project.document)
+        let theirs = StudyAnnotation(kind: .note, color: .blue, anchor: other.annotations[0].anchor, body: "from the terminal")
+        other.annotations.append(theirs)
+        try await Task.sleep(for: .milliseconds(20))
+        try other.save(for: project.document)
+        session.annotate(selection: try selection(SampleDocument.stopping, in: session), kind: .highlight, color: .green)
+        XCTAssertEqual(AnnotationFile.load(for: project.document).annotations.count, 3)
+        XCTAssertTrue(session.annotations.contains { $0.id == theirs.id })
+
+        // The other app removes the first highlight: it goes away here too.
+        var removed = AnnotationFile.load(for: project.document)
+        removed.annotations.removeAll { $0.color == .yellow }
+        try await Task.sleep(for: .milliseconds(20))
+        try removed.save(for: project.document)
+        await waitUntil(timeout: 5) { session.annotations.count == 2 }
+        XCTAssertEqual(Set(session.annotations.map(\.color)), [.blue, .green])
+        XCTAssertEqual(session.resolutions[theirs.id]?.status, .exact)
+    }
+
     func testANewHighlightTrimsTheOneUnderneath() async throws {
         let (_, session) = try await openSession()
         let undo = UndoManager()

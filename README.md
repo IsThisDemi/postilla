@@ -207,6 +207,12 @@ In a small `<name>.postilla.json` file next to each document. Notebooks
 and review decks are plain files in the same folder. There's no account
 and no cloud, so you can sync or back them up however you like.
 
+### Can I annotate the same document somewhere else?
+Yes. [Lectern](https://github.com/IsThisDemi/lectern) reads and edits the
+same highlights and notes in the terminal. Postilla picks up changes made
+by other apps within a second and merges them with its own, so you can
+switch back and forth without losing anything.
+
 ### Can I study my notes with spaced repetition?
 Yes. In review mode you write questions with the points a complete answer
 must cover, answer from memory on a blank sheet, by hand or with the

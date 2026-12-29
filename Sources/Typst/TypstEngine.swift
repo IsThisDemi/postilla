@@ -112,6 +112,23 @@ final class TypstEngine: @unchecked Sendable {
         }
     }
 
+    /// Position and source offset of every line of the last successful compile
+    /// (see `SourceMap`), headers and repeated text included.
+    func sourceLines() async -> [(position: Double, offset: Int)] {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                guard let json = typst_bridge_source_map(self.handle) else {
+                    return continuation.resume(returning: [])
+                }
+                defer { typst_bridge_string_free(json) }
+                let flat = (try? JSONDecoder().decode([Double].self, from: Data(String(cString: json).utf8))) ?? []
+                continuation.resume(returning: stride(from: 0, to: flat.count - 1, by: 2).map {
+                    (position: flat[$0], offset: Int(flat[$0 + 1]))
+                })
+            }
+        }
+    }
+
     /// The last document compiled without errors as blocks of styled text,
     /// in the format the Apple Watch reads (JSON).
     func readingJSON() async -> Data? {

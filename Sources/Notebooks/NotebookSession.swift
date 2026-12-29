@@ -77,8 +77,8 @@ final class NotebookSession: ObservableObject, Identifiable {
 
     // MARK: - Handwriting
 
-    /// New handwriting for page `index`. On iPad PencilKit keeps its own undo;
-    /// with the mouse on Mac the session does.
+    /// New handwriting for page `index`. The undo is kept here, not by
+    /// PencilKit: its canvases come and go as the pages scroll.
     func setDrawing(_ drawing: PKDrawing, at index: Int, undoable: Bool = false) {
         guard file.pages.indices.contains(index) else { return }
         let id = file.pages[index].id

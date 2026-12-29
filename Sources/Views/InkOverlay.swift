@@ -6,6 +6,24 @@ import PencilKit
 final class InkCanvasView: PKCanvasView {
     var pageIndex = 0
     var onResize: (() -> Void)?
+    private let forwardingUndo = InkUndoManager()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        // Tapping the status bar must not move the page.
+        scrollsToTop = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Undo goes through the document, which keeps strokes and highlights in
+    /// one history; PencilKit's own forgets the strokes when a page scrolls away.
+    override var undoManager: UndoManager? {
+        guard let shared = super.undoManager else { return nil }
+        forwardingUndo.shared = shared
+        return forwardingUndo
+    }
+
     /// Last drawing set by the app (not by the user).
     var rendered = PKDrawing()
     private var lastWidth: CGFloat = 0
@@ -15,6 +33,47 @@ final class InkCanvasView: PKCanvasView {
         if abs(bounds.width - lastWidth) > 0.5 {
             lastWidth = bounds.width
             onResize?()
+        }
+    }
+}
+
+/// What PencilKit sees as its undo manager: it records nothing, and its undo
+/// and redo (the arrows of the tool picker, the three-finger gestures) are the
+/// document's.
+final class InkUndoManager: UndoManager {
+    weak var shared: UndoManager? {
+        didSet { if shared !== oldValue { observe() } }
+    }
+    private var observers: [NSObjectProtocol] = []
+
+    override init() {
+        super.init()
+        disableUndoRegistration()
+    }
+
+    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+    override var canUndo: Bool { shared?.canUndo ?? false }
+    override var canRedo: Bool { shared?.canRedo ?? false }
+    override var isUndoing: Bool { shared?.isUndoing ?? false }
+    override var isRedoing: Bool { shared?.isRedoing ?? false }
+    override var undoActionName: String { shared?.undoActionName ?? "" }
+    override var redoActionName: String { shared?.redoActionName ?? "" }
+    override func undo() { shared?.undo() }
+    override func redo() { shared?.redo() }
+    override func undoNestedGroup() { shared?.undoNestedGroup() }
+
+    /// The tool picker refreshes its arrows when its undo manager changes.
+    private func observe() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        guard let shared else { return }
+        let names: [Notification.Name] = [.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange,
+                                          .NSUndoManagerDidRedoChange]
+        observers = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: shared, queue: .main) { [weak self] _ in
+                if let self { NotificationCenter.default.post(name: name, object: self) }
+            }
         }
     }
 }
@@ -63,7 +122,9 @@ final class InkPageOverlay: UIView {
 /// the user writes or erases, the page's drawing goes back to the session, which
 /// splits it into pieces of handwriting attached to lines of text.
 final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvasViewDelegate {
-    var onChange: ((Int, PKDrawing) -> Void)?
+    /// A page's new drawing, and whether it starts a new step to undo (rubbing
+    /// out several strokes in one go is a single step).
+    var onChange: ((Int, PKDrawing, _ undoable: Bool) -> Void)?
     /// The eraser touched a point (top-down page coordinates) on a page.
     var onErase: ((Int, CGPoint) -> Void)?
     private(set) var isDrawing = false
@@ -75,6 +136,9 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
     private weak var pdfView: PDFView?
     private let toolPicker = PKToolPicker()
     private var applying = false
+    /// The pen or eraser is on the page, and whether it already changed something.
+    private var usingTool = false
+    private var changedWithTool = false
     private var signature: Int?
     /// Pages whose drawing was just sent by the canvas itself: there is no need
     /// to redraw them (and doing so would interrupt the next stroke).
@@ -245,7 +309,18 @@ final class InkOverlayController: NSObject, PDFPageOverlayViewProvider, PKCanvas
               canvas.drawing != canvas.rendered, let s = scale(for: canvas) else { return }
         canvas.rendered = canvas.drawing
         originatedHere.insert(canvas.pageIndex)
-        onChange?(canvas.pageIndex, canvas.drawing.transformed(using: CGAffineTransform(scaleX: 1 / s, y: 1 / s)))
+        let continuing = usingTool && changedWithTool
+        changedWithTool = true
+        onChange?(canvas.pageIndex, canvas.drawing.transformed(using: CGAffineTransform(scaleX: 1 / s, y: 1 / s)), !continuing)
+    }
+
+    func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        usingTool = true
+        changedWithTool = false
+    }
+
+    func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+        usingTool = false
     }
 }
 extension InkOverlayController: UIGestureRecognizerDelegate {

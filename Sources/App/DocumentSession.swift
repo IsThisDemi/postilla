@@ -145,6 +145,7 @@ final class DocumentSession: ObservableObject, Identifiable {
             // With errors, the last valid version keeps being shown.
             pdf = newPDF
             pageTexts = texts
+            sourceMap = nil
             resolutions = resolved
             lineCache = [:]
             inkPlacements = placed
@@ -477,6 +478,28 @@ final class DocumentSession: ObservableObject, Identifiable {
         await engine?.pdfPositions(sourceOffset: offset) ?? []
     }
 
+    /// Which source each spot of the current PDF comes from. Worked out when
+    /// it is first needed after a compile: see `loadSourceMap`.
+    private(set) var sourceMap: SourceMap?
+    private var isLoadingSourceMap = false
+
+    /// Works out `sourceMap`, then calls `done`.
+    func loadSourceMap(then done: @escaping () -> Void) {
+        guard !isLoadingSourceMap, let engine, let current = pdf else { return }
+        isLoadingSourceMap = true
+        let length = (text as NSString).length
+        Task {
+            let map = await Task.detached(priority: .userInitiated) {
+                SourceMap(lines: await engine.sourceLines(), pageCount: current.pageCount, length: length)
+            }.value
+            isLoadingSourceMap = false
+            // Compiled again in the meantime: the next scroll asks again.
+            guard pdf === current else { return }
+            sourceMap = map
+            done()
+        }
+    }
+
     // MARK: - Undo
 
     /// Records the current annotations so the next change can be undone.
@@ -502,20 +525,23 @@ final class DocumentSession: ObservableObject, Identifiable {
         persistAnnotations()
     }
 
-    /// Like `registerUndo`, for handwriting written with the mouse on Mac.
+    /// Like `registerUndo`, for handwriting.
     private func registerInkUndo() {
         guard let undoManager else { return }
-        let snapshot = ink
-        undoManager.registerUndo(withTarget: self) { session in
-            MainActor.assumeIsolated { session.restoreInk(snapshot) }
+        let snapshot = ink, placements = inkPlacements
+        undoManager.registerUndo(withTarget: self) { [weak pdf] session in
+            // In the same PDF the strokes go back exactly where they were.
+            MainActor.assumeIsolated { session.restoreInk(snapshot, placements: pdf === session.pdf ? placements : nil) }
         }
         undoManager.setActionName(String(localized: "Handwriting"))
     }
 
-    private func restoreInk(_ snapshot: [InkAnnotation]) {
+    private func restoreInk(_ snapshot: [InkAnnotation], placements: [String: InkPlacement]?) {
         registerInkUndo()
         ink = snapshot
-        if let pdf {
+        if let placements {
+            inkPlacements = placements
+        } else if let pdf {
             inkPlacements = InkLayout.placements(for: snapshot, in: pdf, texts: pageTexts)
         }
         persistAnnotations()
@@ -541,9 +567,11 @@ final class DocumentSession: ObservableObject, Identifiable {
     /// Replaces a page's handwriting with the page's current drawing
     /// (strokes in PDF points, y pointing down). Each group of nearby strokes
     /// is attached to the closest line of text.
+    ///
+    /// Undoing is kept here together with the highlights, not left to PencilKit:
+    /// its canvases come and go as the pages scroll, and take their undo with them.
     func setInk(page index: Int, drawing: PKDrawing, undoable: Bool = false) {
         guard let pdf, let page = pdf.page(at: index), pageTexts.indices.contains(index) else { return }
-        // On iPad PencilKit has its own undo; on Mac the session keeps it.
         if undoable { registerInkUndo() }
         let lines = lineCache[index] ?? InkLayout.lines(of: page, text: pageTexts[index])
         lineCache[index] = lines

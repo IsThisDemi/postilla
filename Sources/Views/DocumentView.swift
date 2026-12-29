@@ -55,7 +55,9 @@ struct DocumentView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.toggleSidebar) private var toggleSidebar
-    @State private var cursor = EditorCursor()
+    @State private var editor = EditorController()
+    /// Going from Study to Split: the source opens at the page being read.
+    @State private var followOnSplit = false
     @State private var searching = false
     @State private var query = ""
     @FocusState private var searchFocused: Bool
@@ -146,10 +148,10 @@ struct DocumentView: View {
         case .study:
             pdfPane
         case .source:
-            SourceEditor(text: $session.text, jump: jump, issues: session.editorIssues, cursor: cursor)
+            SourceEditor(text: $session.text, jump: jump, issues: session.editorIssues, controller: editor)
         case .split:
             HStack(spacing: 0) {
-                SourceEditor(text: $session.text, jump: jump, issues: session.editorIssues, cursor: cursor)
+                SourceEditor(text: $session.text, jump: jump, issues: session.editorIssues, controller: editor)
                     .frame(minWidth: 280)
                 Divider()
                 pdfPane
@@ -174,12 +176,8 @@ struct DocumentView: View {
                     tappedInPDF = id != nil
                     session.selectedAnnotationID = id
                 },
-                onInkChanged: { page, drawing in
-                    #if os(macOS)
-                    session.setInk(page: page, drawing: drawing, undoable: true)
-                    #else
-                    session.setInk(page: page, drawing: drawing)
-                    #endif
+                onInkChanged: { page, drawing, undoable in
+                    session.setInk(page: page, drawing: drawing, undoable: undoable)
                 },
                 onErase: { id in session.delete(id) },
                 onHighlight: { selection in
@@ -187,6 +185,11 @@ struct DocumentView: View {
                     pdf.clearSelection()
                 },
                 inkTool: inkTool,
+                onScroll: scrollSourceAlong,
+                onReady: {
+                    if followOnSplit { scrollSourceAlong() }
+                    followOnSplit = false
+                },
                 onJumpToSource: { page, point in Task { await showInSource(page: page, point: point) } }
             )
             .overlay { quickMenu }
@@ -348,7 +351,10 @@ struct DocumentView: View {
         }
         #endif
         ToolbarItem(placement: layoutPlacement) {
-            Picker("View", selection: $layout) {
+            Picker("View", selection: Binding(get: { layout }, set: { new in
+                followOnSplit = layout == .study && new == .split
+                layout = new
+            })) {
                 ForEach(DocumentLayout.allCases) { Label($0.label, systemImage: $0.icon).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -539,7 +545,7 @@ struct DocumentView: View {
             try? await Task.sleep(for: .milliseconds(500))
             let offset = (session.text as NSString).range(of: text).location
             if offset != NSNotFound {
-                cursor.range = NSRange(location: offset, length: 0)
+                editor.range = NSRange(location: offset, length: 0)
                 await showInPDF()
             }
         }
@@ -576,6 +582,14 @@ struct DocumentView: View {
         pdf.endSearch()
     }
 
+    /// In Split, the source follows the PDF as it is scrolled.
+    private func scrollSourceAlong() {
+        guard layout == .split else { return }
+        guard let map = session.sourceMap else { return session.loadSourceMap(then: scrollSourceAlong) }
+        guard let spot = pdf.readingSpot() else { return }
+        editor.scroll(to: map.place(at: spot.position), height: spot.height)
+    }
+
     /// Selects in the editor the source of the text at `point` of page `page`.
     private func showInSource(page: Int, point: CGPoint) async {
         guard let offset = await session.sourceOffset(page: page, point: point) else { return }
@@ -585,7 +599,7 @@ struct DocumentView: View {
 
     /// Shows in the PDF the text where the editor's cursor is.
     private func showInPDF() async {
-        let positions = await session.pdfPositions(sourceOffset: cursor.range.location)
+        let positions = await session.pdfPositions(sourceOffset: editor.range.location)
         guard let first = positions.first else { return }
         if layout == .source {
             layout = .split

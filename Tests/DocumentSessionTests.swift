@@ -323,6 +323,39 @@ final class DocumentSessionTests: XCTestCase {
         XCTAssertFalse(reddish.isEmpty, "handwriting not drawn")
     }
 
+    /// Strokes go back where they were even if the same line is repeated in the
+    /// document, and undo goes through strokes and highlights in order.
+    func testUndoPutsStrokesBackInPlaceAndInOrder() async throws {
+        let line = "The same words again and again on every single line."
+        let project = try TemporaryProject(source: "#set page(width: 14cm, height: 14cm, margin: 1cm)\n\n"
+            + Array(repeating: line, count: 12).joined(separator: "\n\n"))
+        let session = DocumentSession(url: project.document, root: project.root)
+        await waitUntil { session.pdf != nil }
+        let undo = UndoManager()
+        session.undoManager = undo
+        let found = try XCTUnwrap(session.pdf?.findString("same words", withOptions: []).first)
+        session.annotate(selection: found, kind: .highlight, color: .yellow)
+        await endOfEvent()
+        let drawn = PKDrawing(strokes: [penStroke([CGPoint(x: 60, y: 200), CGPoint(x: 120, y: 204)])])
+        session.setInk(page: 0, drawing: drawn, undoable: true)
+        await endOfEvent()
+        let shown = { InkLayout.pageDrawing(page: 0, ink: session.ink, placements: session.inkPlacements).bounds }
+        let before = shown()
+
+        undo.undo()
+        XCTAssertTrue(session.ink.isEmpty)
+        XCTAssertEqual(session.annotations.count, 1, "the stroke goes first, not the highlight")
+        await endOfEvent()
+        undo.redo()
+        XCTAssertEqual(shown().minY, before.minY, accuracy: 0.5)
+        XCTAssertEqual(shown().minX, before.minX, accuracy: 0.5)
+        await endOfEvent()
+        undo.undo()
+        await endOfEvent()
+        undo.undo()
+        XCTAssertTrue(session.annotations.isEmpty)
+    }
+
     func testHandwritingFromTheMouseCanBeUndone() async throws {
         let (_, session) = try await openSession()
         let undo = UndoManager()

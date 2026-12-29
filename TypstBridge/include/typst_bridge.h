@@ -26,6 +26,10 @@ void typst_bridge_string_free(char *s);
 int64_t typst_bridge_jump_from_click(const TypstCompiler *compiler, size_t page, double x, double y);
 // JSON array [page, x, y, ...]. Free with typst_bridge_string_free.
 char *typst_bridge_jump_from_cursor(const TypstCompiler *compiler, size_t utf16_offset);
+// Where each line of the document comes from: JSON array [position, offset, ...],
+// with position = page + fraction of the page's height. Free with
+// typst_bridge_string_free.
+char *typst_bridge_source_map(const TypstCompiler *compiler);
 
 // The last document compiled without errors as blocks of styled text, for
 // the Apple Watch (JSON, see lectern::json). NULL if nothing compiled yet.

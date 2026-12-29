@@ -8,10 +8,131 @@ struct EditorJump: Equatable {
     let token = UUID()
 }
 
-/// Where the cursor is in the editor. A plain object, not observed:
-/// moving the cursor must not redraw the screen.
-final class EditorCursor {
+/// Where the cursor is in the editor, and scrolling the editor from outside.
+/// A plain object, not observed: moving the cursor must not redraw the screen.
+@MainActor
+final class EditorController {
     var range = NSRange(location: 0, length: 0)
+
+    #if os(macOS)
+    typealias TextView = NSTextView
+    #else
+    typealias TextView = UITextView
+    #endif
+    fileprivate weak var view: TextView?
+
+    private struct Target {
+        var place: SourceMap.Place
+        var height: Double
+    }
+    /// Where to scroll as soon as the editor is on screen.
+    private var pending: Target?
+
+    /// Scrolls so that `place` is at `height` of the visible part
+    /// (0: at the top, 1: at the bottom).
+    func scroll(to place: SourceMap.Place, height: Double) {
+        let target = Target(place: place, height: height)
+        pending = apply(target) ? nil : target
+    }
+
+    /// A new editor is about to appear: once it has a size, it goes where it should.
+    fileprivate func attach(_ view: TextView, attempts: Int = 20) {
+        // SwiftUI may make the new editor before it takes the old one away.
+        if let old = self.view, old !== view { detach(old) }
+        self.view = view
+        guard pending != nil else { return }
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let self, let view, self.view === view, let target = self.pending else { return }
+            if self.apply(target) {
+                self.pending = nil
+            } else if attempts > 0 {
+                self.attach(view, attempts: attempts - 1)
+            }
+        }
+    }
+
+    /// The editor is going away (another view was picked): the next one starts from here.
+    fileprivate func detach(_ view: TextView) {
+        guard self.view === view else { return }
+        self.view = nil
+        guard let first = Self.firstVisible(in: view) else { return }
+        pending = Target(place: .init(from: first, to: first, fraction: 0), height: 0)
+    }
+
+    private func apply(_ target: Target) -> Bool {
+        guard let view, view.window != nil, let area = Self.visibleArea(of: view), area.height > 0 else { return false }
+        // Far lines are only roughly placed until they are laid out: look again
+        // once they are.
+        for _ in 0..<2 {
+            guard let a = Self.line(at: target.place.from, in: view),
+                  let b = Self.line(at: target.place.to, in: view) else { return false }
+            let top = a.minY + (b.minY - a.minY) * target.place.fraction
+            Self.scroll(view, top: top + a.height * target.height - area.height * target.height)
+        }
+        return true
+    }
+
+    /// The line of text at UTF-16 offset `offset`, in the text view's coordinates.
+    private static func line(at offset: Int, in view: TextView) -> CGRect? {
+        guard let layout = view.textLayoutManager, let content = layout.textContentManager,
+              let location = content.location(content.documentRange.location, offsetBy: min(offset, content.length)) else { return nil }
+        layout.ensureLayout(for: NSTextRange(location: location))
+        // Past the last character there is no line: take the one before.
+        let fragment = layout.textLayoutFragment(for: location)
+            ?? content.location(location, offsetBy: -1).flatMap { layout.textLayoutFragment(for: $0) }
+        guard let fragment else { return nil }
+        let within = content.offset(from: fragment.rangeInElement.location, to: location)
+        let lines = fragment.textLineFragments
+        guard let line = lines.first(where: { NSMaxRange($0.characterRange) > within }) ?? lines.last else { return nil }
+        return line.typographicBounds.offsetBy(dx: 0, dy: fragment.layoutFragmentFrame.minY + textTop(of: view))
+    }
+
+    /// Offset of the first line showing.
+    private static func firstVisible(in view: TextView) -> Int? {
+        guard let layout = view.textLayoutManager, let content = layout.textContentManager, let area = visibleArea(of: view),
+              let fragment = layout.textLayoutFragment(for: CGPoint(x: 0, y: max(0, area.minY - textTop(of: view) + 1))) else { return nil }
+        let y = area.minY - textTop(of: view) - fragment.layoutFragmentFrame.minY
+        let line = fragment.textLineFragments.first { $0.typographicBounds.maxY > y + 1 }
+        return content.offset(from: content.documentRange.location, to: fragment.rangeInElement.location) + (line?.characterRange.location ?? 0)
+    }
+
+    #if os(macOS)
+    private static func textTop(of view: NSTextView) -> CGFloat { view.textContainerOrigin.y }
+
+    /// The part of the text view that shows, without what the toolbar covers.
+    private static func visibleArea(of view: NSTextView) -> CGRect? {
+        guard let scroll = view.enclosingScrollView else { return nil }
+        let bounds = scroll.contentView.bounds, insets = scroll.contentInsets
+        return CGRect(x: 0, y: bounds.minY + insets.top, width: bounds.width, height: bounds.height - insets.top - insets.bottom)
+    }
+
+    private static func scroll(_ view: NSTextView, top: CGFloat) {
+        guard let scroll = view.enclosingScrollView else { return }
+        let clip = scroll.contentView, insets = scroll.contentInsets
+        let last = view.frame.height + insets.bottom - clip.bounds.height
+        clip.scroll(to: CGPoint(x: clip.bounds.minX, y: max(-insets.top, min(top - insets.top, last))))
+        scroll.reflectScrolledClipView(clip)
+        view.layoutSubtreeIfNeeded()
+    }
+    #else
+    private static func textTop(of view: UITextView) -> CGFloat { view.textContainerInset.top }
+
+    /// The part of the text view that shows, without what the toolbar covers.
+    private static func visibleArea(of view: UITextView) -> CGRect? {
+        view.bounds.inset(by: view.adjustedContentInset)
+    }
+
+    private static func scroll(_ view: UITextView, top: CGFloat) {
+        let insets = view.adjustedContentInset
+        let last = view.contentSize.height + insets.bottom - view.bounds.height
+        view.setContentOffset(CGPoint(x: view.contentOffset.x, y: max(-insets.top, min(top - insets.top, last))), animated: false)
+        view.layoutIfNeeded()
+    }
+    #endif
+}
+
+private extension NSTextContentManager {
+    var length: Int { offset(from: documentRange.location, to: documentRange.endLocation) }
 }
 
 /// Typst source editor: monospaced font, syntax highlighting,
@@ -20,10 +141,10 @@ struct SourceEditor: View {
     @Binding var text: String
     var jump: EditorJump?
     var issues: [EditorIssue] = []
-    var cursor: EditorCursor?
+    var controller: EditorController?
 
     var body: some View {
-        PlatformTextView(text: $text, jump: jump, issues: issues, cursor: cursor)
+        PlatformTextView(text: $text, jump: jump, issues: issues, controller: controller)
     }
 }
 
@@ -65,7 +186,7 @@ private struct PlatformTextView: NSViewRepresentable {
     @Binding var text: String
     var jump: EditorJump?
     var issues: [EditorIssue]
-    var cursor: EditorCursor?
+    var controller: EditorController?
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -86,7 +207,12 @@ private struct PlatformTextView: NSViewRepresentable {
         context.coordinator.view = view
         context.coordinator.issues = issues
         context.coordinator.highlight(delay: .zero)
+        controller?.attach(view)
         return scroll
+    }
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        if let view = scroll.documentView as? NSTextView { coordinator.controller?.detach(view) }
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
@@ -98,7 +224,7 @@ private struct PlatformTextView: NSViewRepresentable {
             context.coordinator.highlighter.invalidate()
         }
         context.coordinator.issues = issues
-        context.coordinator.cursor = cursor
+        context.coordinator.controller = controller
         context.coordinator.highlight()
         if let jump, jump != context.coordinator.lastJump {
             context.coordinator.lastJump = jump
@@ -116,7 +242,7 @@ private struct PlatformTextView: NSViewRepresentable {
         var text: Binding<String>
         var lastJump: EditorJump?
         var issues: [EditorIssue] = []
-        var cursor: EditorCursor?
+        var controller: EditorController?
         weak var view: NSTextView?
         let highlighter = EditorHighlighter()
         init(text: Binding<String>) { self.text = text }
@@ -128,7 +254,7 @@ private struct PlatformTextView: NSViewRepresentable {
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
-            cursor?.range = view.selectedRange()
+            controller?.range = view.selectedRange()
         }
 
         func textDidChange(_ notification: Notification) {
@@ -139,16 +265,31 @@ private struct PlatformTextView: NSViewRepresentable {
     }
 }
 #else
+/// A PDF view takes the focus whenever its document is replaced, which happens
+/// after every edit: the keyboard would close at each key.
+final class EditorTextView: UITextView {
+    private static var keepsFocus = false
+
+    /// Runs `change` without letting it take the focus from the editor.
+    static func keepingFocus(_ change: () -> Void) {
+        keepsFocus = true
+        defer { keepsFocus = false }
+        change()
+    }
+
+    override var canResignFirstResponder: Bool { !Self.keepsFocus && super.canResignFirstResponder }
+}
+
 private struct PlatformTextView: UIViewRepresentable {
     @Binding var text: String
     var jump: EditorJump?
     var issues: [EditorIssue]
-    var cursor: EditorCursor?
+    var controller: EditorController?
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = EditorTextView()
         view.delegate = context.coordinator
         view.font = PlatformFont.editorFont(size: 14)
         view.autocorrectionType = .no
@@ -158,13 +299,20 @@ private struct PlatformTextView: UIViewRepresentable {
         view.smartDashesType = .no
         view.smartInsertDeleteType = .no
         view.keyboardDismissMode = .interactive
+        // Tapping the top bar must not lose the place.
+        view.scrollsToTop = false
         view.textContainerInset = UIEdgeInsets(top: 10, left: 6, bottom: 10, right: 6)
         view.text = text
         view.typingAttributes = [.font: PlatformFont.editorFont(size: 14), .foregroundColor: PlatformColor.editorText]
         context.coordinator.view = view
         context.coordinator.issues = issues
         context.coordinator.highlight(delay: .zero)
+        controller?.attach(view)
         return view
+    }
+
+    static func dismantleUIView(_ view: UITextView, coordinator: Coordinator) {
+        coordinator.controller?.detach(view)
     }
 
     func updateUIView(_ view: UITextView, context: Context) {
@@ -175,7 +323,7 @@ private struct PlatformTextView: UIViewRepresentable {
             context.coordinator.highlighter.invalidate()
         }
         context.coordinator.issues = issues
-        context.coordinator.cursor = cursor
+        context.coordinator.controller = controller
         context.coordinator.highlight()
         if let jump, jump != context.coordinator.lastJump {
             context.coordinator.lastJump = jump
@@ -201,7 +349,7 @@ private struct PlatformTextView: UIViewRepresentable {
         var text: Binding<String>
         var lastJump: EditorJump?
         var issues: [EditorIssue] = []
-        var cursor: EditorCursor?
+        var controller: EditorController?
         weak var view: UITextView?
         let highlighter = EditorHighlighter()
         init(text: Binding<String>) { self.text = text }
@@ -212,7 +360,7 @@ private struct PlatformTextView: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ view: UITextView) {
-            cursor?.range = view.selectedRange
+            controller?.range = view.selectedRange
         }
 
         func textViewDidChange(_ view: UITextView) {

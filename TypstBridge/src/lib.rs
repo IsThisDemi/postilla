@@ -26,7 +26,7 @@ use typst_kit::files::{FileLoader, FileStore, FsRoot};
 use typst_kit::packages::FsPackages;
 use typst_kit::fonts::FontStore;
 use typst::introspection::PagedPosition;
-use typst::layout::{Abs, Point};
+use typst::layout::{Abs, Point, Transform};
 use typst_ide::{IdeWorld, Jump};
 use typst_layout::PagedDocument;
 
@@ -510,6 +510,82 @@ fn glyph_in_frame(
                         *best = Some((offset, origin + Point::new(x, pos.y)));
                     }
                     x += glyph.x_advance.at(text.size);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Where each line of the document comes from: flat JSON array
+/// [position, offset, ...] in page order. `position` is the page (from 0) plus
+/// how far down the page the text is (0 to 1); `offset` is in UTF-16 units of
+/// the main file. Text that comes from other files is left out. The pairs are
+/// not filtered: headers or an outline point back to other parts of the source.
+/// Free with typst_bridge_string_free.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn typst_bridge_source_map(compiler: *const Compiler) -> *mut c_char {
+    let flat = unsafe { compiler.as_ref() }.and_then(|compiler| {
+        catch_unwind(AssertUnwindSafe(|| {
+            let document = compiler.document.as_ref()?;
+            let source = compiler.world.main_source.lock().ok()?.clone();
+            let mut flat: Vec<f64> = Vec::new();
+            for (i, page) in document.pages().iter().enumerate() {
+                let height = page.frame.height().to_pt();
+                if height <= 0.0 {
+                    continue;
+                }
+                let mut lines: Vec<(f64, usize)> = Vec::new();
+                text_sources(&page.frame, &compiler.world, Transform::identity(), &mut lines);
+                lines.sort_by(|a, b| a.0.total_cmp(&b.0));
+                // One entry per line: the first piece of source it shows.
+                let mut last: Option<(f64, usize)> = None;
+                for (y, offset) in lines {
+                    match &mut last {
+                        Some((line, first)) if y - *line < 1.0 => *first = (*first).min(offset),
+                        _ => {
+                            push_line(&mut flat, &source, i, height, last);
+                            last = Some((y, offset));
+                        }
+                    }
+                }
+                push_line(&mut flat, &source, i, height, last);
+            }
+            Some(flat)
+        }))
+        .ok()
+        .flatten()
+    });
+    let json = serde_json::to_string(&flat.unwrap_or_default()).unwrap_or_else(|_| "[]".into());
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+fn push_line(flat: &mut Vec<f64>, source: &Source, page: usize, height: f64, line: Option<(f64, usize)>) {
+    if let Some((y, byte)) = line
+        && let Some(offset) = source.lines().byte_to_utf16(byte)
+    {
+        flat.extend([page as f64 + (y / height).clamp(0.0, 1.0), offset as f64]);
+    }
+}
+
+/// Baseline (from the top of the page, in points) and source position (in
+/// bytes) of every piece of text in `frame` written in the main file.
+fn text_sources(frame: &typst::layout::Frame, world: &BridgeWorld, ts: Transform, out: &mut Vec<(f64, usize)>) {
+    use typst::layout::FrameItem;
+    for &(pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let inner = ts.pre_concat(Transform::translate(pos.x, pos.y)).pre_concat(group.transform);
+                text_sources(&group.frame, world, inner, out);
+            }
+            FrameItem::Text(text) => {
+                let found = text.glyphs.iter().find_map(|glyph| {
+                    let (span, within) = glyph.span;
+                    let range = (span.id() == Some(world.main)).then(|| world.range(span)).flatten()?;
+                    Some((range.start + within as usize).min(range.end))
+                });
+                if let Some(byte) = found {
+                    out.push((pos.transform(ts).y.to_pt(), byte));
                 }
             }
             _ => {}

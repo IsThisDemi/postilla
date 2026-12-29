@@ -31,7 +31,11 @@ struct NotebookCanvas: PlatformViewRepresentable {
     #endif
 
     private func makeView(_ context: Context) -> PDFView {
+        #if os(iOS)
+        let view = SteadyPDFView()
+        #else
         let view = PDFView()
+        #endif
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
@@ -63,7 +67,9 @@ struct NotebookCanvas: PlatformViewRepresentable {
             coordinator.replaceDocument(in: view, with: session.document)
         }
         #if os(iOS)
-        coordinator.inkOverlay.onChange = { [weak session] page, drawing in session?.setDrawing(drawing, at: page) }
+        coordinator.inkOverlay.onChange = { [weak session] page, drawing, undoable in
+            session?.setDrawing(drawing, at: page, undoable: undoable)
+        }
         coordinator.inkOverlay.update(view: view, revision: session.inkRevision) { [weak session] in
             session?.drawing(at: $0) ?? PKDrawing()
         }

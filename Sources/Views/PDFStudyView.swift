@@ -32,6 +32,21 @@ final class PDFController: ObservableObject {
 
     var document: PDFDocument? { view?.document }
 
+    // MARK: Place in the document
+
+    /// What was at the top of the view, as page (from 0) plus how far down it
+    /// (0 to 1): a new view (another layout was picked) starts from there.
+    fileprivate(set) var topPosition: Double?
+
+    /// The spot being read, and at which height of the view it is (0: at the
+    /// top, 1: at the bottom). It is at the top at the start of the document and
+    /// moves down to the bottom at its end, so that every line gets there.
+    func readingSpot() -> (position: Double, height: Double)? {
+        guard let view, let area = PDFStudyView.Coordinator.visibleArea(of: view),
+              let position = PDFStudyView.Coordinator.position(at: area.minY + area.height * area.progress, in: view) else { return nil }
+        return (position, area.progress)
+    }
+
     /// Small layout adjustments move the scroll position a little: only a real
     /// scroll or zoom hides the menu.
     fileprivate func hideMenuIfScrolled(to offset: CGPoint) {
@@ -211,13 +226,18 @@ struct PDFStudyView: PlatformViewRepresentable {
     var highlighter: HighlightColor?
     let controller: PDFController
     let onTapAnnotation: (String?) -> Void
-    let onInkChanged: (Int, PKDrawing) -> Void
+    /// New handwriting of a page, and whether it is a new step to undo.
+    let onInkChanged: (Int, PKDrawing, Bool) -> Void
     /// The Apple Pencil eraser touched an annotation.
     var onErase: (String) -> Void = { _ in }
     /// Text to highlight, from the highlighter mode.
     var onHighlight: (PDFSelection) -> Void = { _ in }
     /// Pen, marker or eraser for writing with the mouse (Mac).
     var inkTool = InkTool()
+    /// The document was scrolled by hand.
+    var onScroll: () -> Void = {}
+    /// A new view reached the place it starts from.
+    var onReady: () -> Void = {}
     /// ⌘-click on the PDF: page and top-down point, to show in the source.
     var onJumpToSource: (Int, CGPoint) -> Void = { _, _ in }
 
@@ -232,7 +252,11 @@ struct PDFStudyView: PlatformViewRepresentable {
     #endif
 
     private func makeView(_ context: Context) -> PDFView {
+        #if os(iOS)
+        let view = SteadyPDFView()
+        #else
         let view = PDFView()
+        #endif
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
@@ -344,7 +368,7 @@ struct PDFStudyView: PlatformViewRepresentable {
         func add(_ stroke: PKStroke, onPage page: Int) {
             var drawing = InkLayout.pageDrawing(page: page, ink: parent.ink, placements: parent.inkPlacements)
             drawing.strokes.append(stroke)
-            parent.onInkChanged(page, drawing)
+            parent.onInkChanged(page, drawing, true)
         }
 
         /// The eraser removes the strokes it touches, and highlights too.
@@ -353,7 +377,7 @@ struct PDFStudyView: PlatformViewRepresentable {
             let hit = InkLayout.strokes(of: drawing, hitAt: point)
             if !hit.isEmpty {
                 drawing.strokes = drawing.strokes.enumerated().filter { !hit.contains($0.offset) }.map(\.element)
-                parent.onInkChanged(page, drawing)
+                parent.onInkChanged(page, drawing, true)
             }
             erase(onPage: page, at: point)
         }
@@ -489,10 +513,15 @@ struct PDFStudyView: PlatformViewRepresentable {
             let hadDocument = view.document != nil
             let scale = view.scaleFactor
             let offset = Self.scrollOffset(of: view)
+            #if os(iOS)
+            EditorTextView.keepingFocus { view.document = document }
+            #else
             view.document = document
+            #endif
             drawnSignature = nil
             parent.controller.menu = nil
             parent.controller.documentReplaced()
+            if !hadDocument, document != nil { return startFromTopPosition(view) }
             guard hadDocument, document != nil, let offset else { return }
             // The pages have the same size: restoring scale and scroll
             // position leaves the reader exactly where they were.
@@ -502,7 +531,76 @@ struct PDFStudyView: PlatformViewRepresentable {
             DispatchQueue.main.async { Self.setScrollOffset(offset, of: view) }
         }
 
+        /// A new view starts where the last one was. It gets its size only when
+        /// it is on screen.
+        private func startFromTopPosition(_ view: PDFView, attempts: Int = 20) {
+            isPlacing = true
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let view else { return }
+                guard view.window != nil, view.bounds.width > 0 else {
+                    if attempts > 0 { self.startFromTopPosition(view, attempts: attempts - 1) } else { self.isPlacing = false }
+                    return
+                }
+                if let top = self.parent.controller.topPosition { Self.scroll(view, toTop: top) }
+                self.isPlacing = false
+                self.parent.onReady()
+            }
+        }
+
+        /// The view isn't yet where it should be: its position doesn't count.
+        private var isPlacing = false
+
+        /// The view was scrolled, by hand or not.
+        private func scrolled(byHand: Bool) {
+            guard !isPlacing, let view, view.window != nil, parent.controller.view === view else { return }
+            if let area = Self.visibleArea(of: view), let top = Self.position(at: area.minY, in: view) {
+                parent.controller.topPosition = top
+            }
+            if byHand { parent.onScroll() }
+        }
+
+        /// Page (from 0) plus how far down it (0 to 1) at height `y` of the
+        /// view, measured from the top.
+        static func position(at y: CGFloat, in view: PDFView) -> Double? {
+            var point = CGPoint(x: view.bounds.midX, y: y)
+            #if os(macOS)
+            if !view.isFlipped { point.y = view.bounds.height - y }
+            #endif
+            guard let document = view.document, let page = view.page(for: point, nearest: true) else { return nil }
+            let box = page.bounds(for: view.displayBox)
+            guard box.height > 0 else { return nil }
+            let down = (box.maxY - view.convert(point, to: page).y) / box.height
+            return Double(document.index(for: page)) + min(max(down, 0), 1)
+        }
+
+        private static func scroll(_ view: PDFView, toTop position: Double) {
+            guard let document = view.document, document.pageCount > 0 else { return }
+            let index = min(max(Int(position), 0), document.pageCount - 1)
+            guard let page = document.page(at: index) else { return }
+            let box = page.bounds(for: view.displayBox)
+            let point = CGPoint(x: box.minX, y: box.maxY - (position - Double(index)) * box.height)
+            #if os(iOS)
+            view.layoutIfNeeded()
+            guard let area = visibleArea(of: view), let offset = scrollOffset(of: view) else { return }
+            setScrollOffset(CGPoint(x: offset.x, y: offset.y + view.convert(point, from: page).y - area.minY), of: view)
+            #else
+            view.layoutSubtreeIfNeeded()
+            view.go(to: PDFDestination(page: page, at: point))
+            #endif
+        }
+
         #if os(iOS)
+        /// The part of the view that shows (without what the toolbar covers),
+        /// from the top of the view, and how much of the document is scrolled by.
+        static func visibleArea(of view: PDFView) -> (minY: CGFloat, height: CGFloat, progress: Double)? {
+            guard let scroll = scrollView(in: view) else { return nil }
+            let insets = scroll.adjustedContentInset
+            let height = scroll.bounds.height - insets.top - insets.bottom
+            let hidden = scroll.contentSize.height - height
+            let progress = hidden > 0 ? (scroll.contentOffset.y + insets.top) / hidden : 0
+            return (insets.top, height, min(max(progress, 0), 1))
+        }
+
         private static func scrollView(in view: UIView) -> UIScrollView? {
             for sub in view.subviews {
                 if let scroll = sub as? UIScrollView { return scroll }
@@ -521,6 +619,17 @@ struct PDFStudyView: PlatformViewRepresentable {
             scroll.setContentOffset(CGPoint(x: offset.x, y: min(offset.y, maxY)), animated: false)
         }
         #else
+        /// The part of the view that shows (without what the toolbar covers),
+        /// from the top of the view, and how much of the document is scrolled by.
+        static func visibleArea(of view: PDFView) -> (minY: CGFloat, height: CGFloat, progress: Double)? {
+            guard let content = view.documentView, let scroll = content.enclosingScrollView else { return nil }
+            let insets = scroll.contentInsets, visible = scroll.contentView.bounds
+            let height = visible.height - insets.top - insets.bottom
+            let hidden = content.frame.height - height
+            let above = (content.isFlipped ? visible.minY - content.frame.minY : content.frame.maxY - visible.maxY) + insets.top
+            return (insets.top, height, hidden > 0 ? min(max(above / hidden, 0), 1) : 0)
+        }
+
         static func scrollOffset(of view: PDFView) -> CGPoint? {
             view.documentView?.enclosingScrollView?.contentView.bounds.origin
         }
@@ -723,15 +832,19 @@ struct PDFStudyView: PlatformViewRepresentable {
             parent.onErase(id)
         }
 
-        // MARK: Scrolling hides the quick menu
+        // MARK: Scrolling (hides the quick menu, moves the source along)
 
         #if os(iOS)
         private var scrollObservation: NSKeyValueObservation?
+        private weak var observedScroll: UIScrollView?
 
         func observeScrolling(in view: PDFView) {
-            guard scrollObservation == nil, let scroll = Self.scrollView(in: view) else { return }
-            scrollObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, change in
+            guard let scroll = Self.scrollView(in: view), scroll !== observedScroll else { return }
+            observedScroll = scroll
+            scrollObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] scroll, change in
+                let byHand = MainActor.assumeIsolated { scroll.isTracking || scroll.isDragging || scroll.isDecelerating }
                 Task { @MainActor in
+                    self?.scrolled(byHand: byHand)
                     guard let controller = self?.parent.controller, controller.menu != nil,
                           let offset = change.newValue else { return }
                     controller.hideMenuIfScrolled(to: offset)
@@ -740,6 +853,7 @@ struct PDFStudyView: PlatformViewRepresentable {
         }
         #else
         private var scrollObserver: NSObjectProtocol?
+        private var liveScrollObserver: NSObjectProtocol?
 
         func observeScrolling(in view: PDFView) {
             guard scrollObserver == nil, let clip = view.documentView?.enclosingScrollView?.contentView else { return }
@@ -748,10 +862,16 @@ struct PDFStudyView: PlatformViewRepresentable {
                 forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
             ) { [weak self, weak clip] _ in
                 MainActor.assumeIsolated {
+                    self?.scrolled(byHand: false)
                     guard let controller = self?.parent.controller, controller.menu != nil,
                           let offset = clip?.bounds.origin else { return }
                     controller.hideMenuIfScrolled(to: offset)
                 }
+            }
+            liveScrollObserver = NotificationCenter.default.addObserver(
+                forName: NSScrollView.didLiveScrollNotification, object: clip.enclosingScrollView, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.scrolled(byHand: true) }
             }
         }
         #endif
@@ -759,6 +879,22 @@ struct PDFStudyView: PlatformViewRepresentable {
 }
 
 #if os(iOS)
+/// Tapping the status bar scrolls to the top: easy to do by mistake when
+/// reaching for the toolbar, and the place in the document is lost.
+final class SteadyPDFView: PDFView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        Self.keepPlace(in: self)
+    }
+
+    private static func keepPlace(in view: UIView) {
+        for sub in view.subviews {
+            if let scroll = sub as? UIScrollView { scroll.scrollsToTop = false }
+            keepPlace(in: sub)
+        }
+    }
+}
+
 /// Never recognizes anything: it only reports when the fingers are lifted,
 /// without getting in the way of scrolling or selecting.
 final class TouchEndObserver: UIGestureRecognizer {

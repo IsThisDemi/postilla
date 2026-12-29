@@ -9,6 +9,8 @@ xcodebuild -project Postilla.xcodeproj -scheme PostillaMac -configuration Releas
   -destination 'generic/platform=macOS' -derivedDataPath build/dd \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" || true
 APP=build/dd/Build/Products/Release/Postilla.app
+# Without debug symbols, which hold the paths of this computer.
+strip -S "$APP/Contents/MacOS/Postilla"
 codesign -s - --force --deep "$APP"
 rm -f build/Postilla-mac.zip build/Postilla.dmg
 ditto -c -k --keepParent "$APP" build/Postilla-mac.zip

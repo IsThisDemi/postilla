@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 export IPHONEOS_DEPLOYMENT_TARGET=16.0 MACOSX_DEPLOYMENT_TARGET=13.0
+# Error messages carry source paths: leave out where they are on this computer.
+export RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/TypstBridge"
 
 targets=(aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim)
 for t in $targets; do

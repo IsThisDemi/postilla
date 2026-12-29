@@ -55,7 +55,8 @@ Postilla tells you, so nothing silently ends up in the wrong place.
   want.
 - 🔍 **Find anything.** Search the whole document, with every match
   highlighted and a quick jump to the next one.
-- ↔️ **From the page to the source and back.** ⌘-click a word in the PDF to
+- ↔️ **From the page to the source and back.** With source and preview side by
+  side, scroll the PDF and the source follows. ⌘-click a word in the PDF to
   land on it in the editor, or show the line under the cursor in the PDF.
 - 📤 **Take your notes with you.** Export an annotated PDF: highlights and
   notes become standard PDF annotations that open in Preview or Acrobat, and
@@ -279,7 +280,7 @@ written to `build/Postilla.ipa`. For the Mac, `./make-mac.sh` writes
 ### Tests
 
 The test suite covers the anchoring engine, the annotation files, handwriting
-layout, the bundled compiler, syntax highlighting, jumps between PDF and source,
+layout, the bundled compiler, syntax highlighting, jumps and scrolling between PDF and source,
 undo, the annotated PDF export, notebooks, review scheduling and question
 import. It also includes
 end-to-end checks that compile a real document, annotate it, edit the source and
